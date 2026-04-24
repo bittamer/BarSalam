@@ -1,8 +1,7 @@
 import BarSalamCore
 import Foundation
 
-@MainActor
-protocol PrayerNotificationManaging {
+protocol PrayerNotificationManaging: Sendable {
     func authorizationSummary() async -> String
     func requestPermissionIfNeeded() async throws
     func reschedule(entries: [PrayerNotificationEntry]) async throws

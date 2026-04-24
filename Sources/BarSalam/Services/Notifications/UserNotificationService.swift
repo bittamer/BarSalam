@@ -2,8 +2,7 @@ import BarSalamCore
 import Foundation
 import UserNotifications
 
-@MainActor
-final class UserNotificationService: PrayerNotificationManaging {
+final class UserNotificationService: PrayerNotificationManaging, @unchecked Sendable {
     private let center: UNUserNotificationCenter
 
     init(center: UNUserNotificationCenter) {

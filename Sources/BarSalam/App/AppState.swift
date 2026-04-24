@@ -113,13 +113,8 @@ final class AppState: ObservableObject {
             loadMockSchedule(location: fallbackLocationContext())
         }
 
-        if sourceSelection != .mock || locationMode == .automatic {
-            Task {
-                await refreshSchedule()
-            }
-        }
-
         Task {
+            await performInitialRefreshAfterLaunch()
             await refreshNotificationStatus()
             await rescheduleNotifications()
         }
@@ -278,6 +273,14 @@ final class AppState: ObservableObject {
     private func handleLifecycleRefreshNeeded() {
         lifecycleSummary = "Refreshing after wake or day change"
         refresh()
+    }
+
+    private func performInitialRefreshAfterLaunch() async {
+        try? await Task.sleep(nanoseconds: 500_000_000)
+
+        if sourceSelection != .mock || locationMode == .automatic {
+            await refreshSchedule()
+        }
     }
 
     private func refreshSchedule() async {

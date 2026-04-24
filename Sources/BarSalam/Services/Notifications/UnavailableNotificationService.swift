@@ -1,8 +1,7 @@
 import BarSalamCore
 import Foundation
 
-@MainActor
-final class UnavailableNotificationService: PrayerNotificationManaging {
+final class UnavailableNotificationService: PrayerNotificationManaging, @unchecked Sendable {
     func authorizationSummary() async -> String {
         "Unavailable outside app bundle"
     }

@@ -32,4 +32,7 @@ if [[ "$(plutil -extract LSMinimumSystemVersion raw -o - "$INFO_PLIST")" != "13.
     exit 1
 fi
 
+plutil -extract NSLocationWhenInUseUsageDescription raw -o - "$INFO_PLIST" >/dev/null
+plutil -extract NSLocationUsageDescription raw -o - "$INFO_PLIST" >/dev/null
+
 echo "Verification passed: build, tests, package, and bundle metadata are valid."
