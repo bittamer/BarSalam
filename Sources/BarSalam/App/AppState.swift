@@ -3,14 +3,62 @@ import Foundation
 
 @MainActor
 final class AppState: ObservableObject {
-    @Published var displayMode: MenuBarDisplayMode = .nextPrayer
+    private let settingsStore: AppSettingsStore
+
+    @Published var displayMode: MenuBarDisplayMode = .nextPrayer {
+        didSet { settingsStore.saveDisplayMode(displayMode) }
+    }
+
+    @Published var locationMode: LocationMode = .automatic {
+        didSet {
+            settingsStore.saveLocationMode(locationMode)
+            loadMockSchedule()
+        }
+    }
+
+    @Published var manualCity = "Jakarta" {
+        didSet {
+            settingsStore.saveManualCity(manualCity)
+            loadMockSchedule()
+        }
+    }
+
+    @Published var manualCountryCode = "ID" {
+        didSet {
+            settingsStore.saveManualCountryCode(manualCountryCode)
+            loadMockSchedule()
+        }
+    }
+
+    @Published var sourceSelection: PrayerSourceSelection = .automatic {
+        didSet {
+            settingsStore.saveSourceSelection(sourceSelection)
+            loadMockSchedule()
+        }
+    }
+
+    @Published var notificationsEnabled = true {
+        didSet { settingsStore.saveNotificationsEnabled(notificationsEnabled) }
+    }
+
     @Published var currentSchedule: PrayerSchedule?
     @Published var tomorrowSchedule: PrayerSchedule?
-    @Published var notificationPreferences = NotificationPreference.defaults
+    @Published var notificationPreferences = NotificationPreference.defaults {
+        didSet { settingsStore.saveNotificationPreferences(notificationPreferences) }
+    }
+
     @Published var isLoading = false
     @Published var errorMessage: String?
 
-    init() {
+    init(settingsStore: AppSettingsStore = AppSettingsStore()) {
+        self.settingsStore = settingsStore
+        displayMode = settingsStore.loadDisplayMode()
+        locationMode = settingsStore.loadLocationMode()
+        manualCity = settingsStore.loadManualCity()
+        manualCountryCode = settingsStore.loadManualCountryCode()
+        sourceSelection = settingsStore.loadSourceSelection()
+        notificationsEnabled = settingsStore.loadNotificationsEnabled()
+        notificationPreferences = settingsStore.loadNotificationPreferences()
         loadMockSchedule()
     }
 
@@ -20,6 +68,15 @@ final class AppState: ObservableObject {
 
     var sourceSummary: String {
         currentSchedule?.sourceDisplayName ?? "No source selected"
+    }
+
+    var locationModeSummary: String {
+        switch locationMode {
+        case .automatic:
+            return "Automatic location"
+        case .manual:
+            return "Manual location"
+        }
     }
 
     var lastUpdated: Date? {
@@ -54,9 +111,17 @@ final class AppState: ObservableObject {
     }
 
     var menuBarTitle: String {
+        if isLoading {
+            return "Updating"
+        }
+
+        if errorMessage != nil {
+            return "Needs attention"
+        }
+
         switch displayMode {
         case .iconOnly:
-            return "BarSalam"
+            return ""
         case .nextPrayer:
             guard let nextPrayer else {
                 return "BarSalam"
@@ -92,14 +157,93 @@ final class AppState: ObservableObject {
         loadMockSchedule()
     }
 
+    func notificationPreference(for prayerName: PrayerName) -> NotificationPreference {
+        notificationPreferences.first { $0.prayerName == prayerName }
+            ?? NotificationPreference(prayerName: prayerName)
+    }
+
+    func setNotifyAtTime(_ enabled: Bool, for prayerName: PrayerName) {
+        updateNotificationPreference(for: prayerName) { preference in
+            preference.notifyAtTime = enabled
+        }
+    }
+
+    func setTenMinuteReminder(_ enabled: Bool, for prayerName: PrayerName) {
+        updateNotificationPreference(for: prayerName) { preference in
+            if enabled {
+                preference.beforeOffsetsMinutes.insert(10)
+            } else {
+                preference.beforeOffsetsMinutes.remove(10)
+            }
+        }
+    }
+
     private func loadMockSchedule() {
         let now = Date()
-        currentSchedule = PrayerScheduleFixtures.mockToday(now: now)
+        let location = mockLocationContext()
+        let sourceDisplayName = mockSourceDisplayName()
+        currentSchedule = PrayerScheduleFixtures.mockToday(
+            now: now,
+            location: location,
+            sourceDisplayName: sourceDisplayName
+        )
         tomorrowSchedule = PrayerScheduleFixtures.mockToday(
-            now: Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now
+            now: Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now,
+            location: location,
+            sourceDisplayName: sourceDisplayName
         )
         errorMessage = nil
         isLoading = false
+    }
+
+    private func updateNotificationPreference(
+        for prayerName: PrayerName,
+        mutate: (inout NotificationPreference) -> Void
+    ) {
+        var preferences = notificationPreferences
+        let index = preferences.firstIndex { $0.prayerName == prayerName }
+
+        if let index {
+            mutate(&preferences[index])
+        } else {
+            var preference = NotificationPreference(prayerName: prayerName)
+            mutate(&preference)
+            preferences.append(preference)
+        }
+
+        notificationPreferences = preferences.sorted { lhs, rhs in
+            let lhsIndex = PrayerName.allCases.firstIndex(of: lhs.prayerName) ?? 0
+            let rhsIndex = PrayerName.allCases.firstIndex(of: rhs.prayerName) ?? 0
+            return lhsIndex < rhsIndex
+        }
+    }
+
+    private func mockLocationContext() -> LocationContext {
+        switch locationMode {
+        case .automatic:
+            return .mockJakarta
+        case .manual:
+            return LocationContext(
+                latitude: nil,
+                longitude: nil,
+                city: manualCity.isEmpty ? "Manual city" : manualCity,
+                region: nil,
+                countryCode: manualCountryCode.isEmpty ? nil : manualCountryCode.uppercased(),
+                timezoneIdentifier: TimeZone.current.identifier,
+                isManual: true
+            )
+        }
+    }
+
+    private func mockSourceDisplayName() -> String {
+        switch sourceSelection {
+        case .automatic:
+            return "Automatic (mock schedule)"
+        case .alAdhan:
+            return "AlAdhan (planned)"
+        case .mock:
+            return "Mock schedule"
+        }
     }
 
     private static let timeFormatter: DateFormatter = {

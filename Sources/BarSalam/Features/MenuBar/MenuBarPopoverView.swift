@@ -7,18 +7,26 @@ struct MenuBarPopoverView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
+            nextPrayerSummary
 
-            VStack(spacing: 0) {
-                ForEach(appState.todaysPrayerTimes) { prayer in
-                    PrayerTimeRow(prayer: prayer)
+            if appState.isLoading {
+                ProgressView("Updating prayer times")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if appState.todaysPrayerTimes.isEmpty {
+                EmptyPrayerTimesView()
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(appState.todaysPrayerTimes) { prayer in
+                        PrayerTimeRow(prayer: prayer)
 
-                    if prayer.id != appState.todaysPrayerTimes.last?.id {
-                        Divider()
+                        if prayer.id != appState.todaysPrayerTimes.last?.id {
+                            Divider()
+                        }
                     }
                 }
+                .background(.background)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
             }
-            .background(.background)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
 
             footer
         }
@@ -49,9 +57,13 @@ struct MenuBarPopoverView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
-            Text("Source: \(appState.sourceSummary)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                Label(appState.locationModeSummary, systemImage: "location")
+                Text("•")
+                Label(appState.sourceSummary, systemImage: "checkmark.seal")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
 
             if let errorMessage = appState.errorMessage {
                 Text(errorMessage)
@@ -59,6 +71,43 @@ struct MenuBarPopoverView: View {
                     .foregroundStyle(.red)
             }
         }
+    }
+
+    private var nextPrayerSummary: some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Next prayer")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                if let nextPrayer = appState.nextPrayer {
+                    Text(nextPrayer.name.displayName)
+                        .font(.title2.weight(.semibold))
+                } else {
+                    Text("Unavailable")
+                        .font(.title2.weight(.semibold))
+                }
+            }
+
+            Spacer()
+
+            VStack(alignment: .trailing, spacing: 4) {
+                if let nextPrayer = appState.nextPrayer {
+                    Text(nextPrayer.date, style: .time)
+                        .font(.title3.monospacedDigit())
+                    Text(appState.countdownText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("--:--")
+                        .font(.title3.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(12)
+        .background(Color.accentColor.opacity(0.10))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
     private var footer: some View {
@@ -83,6 +132,25 @@ struct MenuBarPopoverView: View {
                 NSApp.terminate(nil)
             }
         }
+    }
+}
+
+private struct EmptyPrayerTimesView: View {
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "calendar.badge.exclamationmark")
+                .font(.title2)
+                .foregroundStyle(.secondary)
+
+            Text("No Prayer Times")
+                .font(.headline)
+
+            Text("Refresh or check location settings.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 20)
     }
 }
 

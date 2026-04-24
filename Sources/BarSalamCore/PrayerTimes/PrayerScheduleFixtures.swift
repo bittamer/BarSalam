@@ -3,18 +3,20 @@ import Foundation
 public enum PrayerScheduleFixtures {
     public static func mockToday(
         calendar: Calendar = Calendar(identifier: .gregorian),
-        now: Date = Date()
+        now: Date = Date(),
+        location: LocationContext = .mockJakarta,
+        sourceDisplayName: String = "Mock schedule"
     ) -> PrayerSchedule {
         var calendar = calendar
-        calendar.timeZone = TimeZone(identifier: LocationContext.mockJakarta.timezoneIdentifier) ?? .current
+        calendar.timeZone = TimeZone(identifier: location.timezoneIdentifier) ?? .current
 
         let startOfDay = calendar.startOfDay(for: now)
 
         return PrayerSchedule(
             date: startOfDay,
-            location: .mockJakarta,
+            location: location,
             sourceID: "mock",
-            sourceDisplayName: "Mock schedule",
+            sourceDisplayName: sourceDisplayName,
             fetchedAt: now,
             prayers: [
                 prayer(.fajr, hour: 4, minute: 45, startOfDay: startOfDay, calendar: calendar),
