@@ -5,19 +5,23 @@ import SwiftUI
 @MainActor
 final class StatusItemController: NSObject {
     private let appState: AppState
-    private let statusItem: NSStatusItem
+    private var statusItem: NSStatusItem?
     private let popover = NSPopover()
     private var cancellables = Set<AnyCancellable>()
+    private var wakeObserver: NSObjectProtocol?
+    private var screensWakeObserver: NSObjectProtocol?
+    private var screenParametersObserver: NSObjectProtocol?
+    private var statusRestoreTask: Task<Void, Never>?
 
     init(appState: AppState) {
         self.appState = appState
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
         super.init()
 
         configurePopover()
-        configureButton()
+        installStatusItem()
         observeAppState()
+        observeSystemStatusBarChanges()
         updateStatusItem()
     }
 
@@ -31,8 +35,19 @@ final class StatusItemController: NSObject {
         )
     }
 
+    private func installStatusItem() {
+        if let statusItem {
+            NSStatusBar.system.removeStatusItem(statusItem)
+        }
+
+        let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        self.statusItem = statusItem
+        configureButton()
+        updateStatusItem()
+    }
+
     private func configureButton() {
-        guard let button = statusItem.button else {
+        guard let button = statusItem?.button else {
             return
         }
 
@@ -53,8 +68,40 @@ final class StatusItemController: NSObject {
             .store(in: &cancellables)
     }
 
+    private func observeSystemStatusBarChanges() {
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.restoreStatusItemAfterSystemWake()
+            }
+        }
+
+        screensWakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.screensDidWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.restoreStatusItemAfterSystemWake()
+            }
+        }
+
+        screenParametersObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.restoreStatusItemAfterSystemWake()
+            }
+        }
+    }
+
     private func updateStatusItem() {
-        guard let button = statusItem.button else {
+        guard let statusItem, let button = statusItem.button else {
             return
         }
 
@@ -75,9 +122,35 @@ final class StatusItemController: NSObject {
         button.toolTip = appState.menuBarTitle.isEmpty ? "BarSalam" : appState.menuBarTitle
     }
 
+    private func restoreStatusItemAfterSystemWake() {
+        statusRestoreTask?.cancel()
+        statusRestoreTask = Task { @MainActor [weak self] in
+            guard let self else {
+                return
+            }
+
+            popover.performClose(nil)
+            installStatusItem()
+
+            for delay in [1_000_000_000, 3_000_000_000] {
+                try? await Task.sleep(nanoseconds: UInt64(delay))
+
+                guard !Task.isCancelled else {
+                    return
+                }
+
+                if statusItem?.button == nil {
+                    installStatusItem()
+                } else {
+                    updateStatusItem()
+                }
+            }
+        }
+    }
+
     @objc
     private func togglePopover() {
-        guard let button = statusItem.button else {
+        guard let button = statusItem?.button else {
             return
         }
 
