@@ -7,6 +7,7 @@ final class AppState: ObservableObject {
     private let locationProvider: LocationProviding
     private let refreshCoordinator: PrayerRefreshCoordinator
     private let scheduleCache: PrayerScheduleCache
+    private let notificationManager: PrayerNotificationManaging
     private var lastResolvedAutomaticLocation: LocationContext?
 
     @Published var displayMode: MenuBarDisplayMode = .nextPrayer {
@@ -42,25 +43,38 @@ final class AppState: ObservableObject {
     }
 
     @Published var notificationsEnabled = true {
-        didSet { settingsStore.saveNotificationsEnabled(notificationsEnabled) }
+        didSet {
+            settingsStore.saveNotificationsEnabled(notificationsEnabled)
+            Task {
+                await rescheduleNotifications()
+            }
+        }
     }
 
     @Published var currentSchedule: PrayerSchedule?
     @Published var tomorrowSchedule: PrayerSchedule?
     @Published var notificationPreferences = NotificationPreference.defaults {
-        didSet { settingsStore.saveNotificationPreferences(notificationPreferences) }
+        didSet {
+            settingsStore.saveNotificationPreferences(notificationPreferences)
+            Task {
+                await rescheduleNotifications()
+            }
+        }
     }
 
     @Published var isLoading = false
     @Published var errorMessage: String?
     @Published var isShowingCachedSchedule = false
     @Published var cacheMessage: String?
+    @Published var notificationPermissionSummary = "Not checked"
+    @Published var notificationScheduleSummary = "Reminders are off"
 
     init(
         settingsStore: AppSettingsStore = AppSettingsStore(),
         providerRegistry: PrayerTimeProviderRegistry = .live(),
         locationProvider: LocationProviding = CoreLocationService(),
-        scheduleCache: PrayerScheduleCache = PrayerScheduleCache()
+        scheduleCache: PrayerScheduleCache = PrayerScheduleCache(),
+        notificationManager: PrayerNotificationManaging = UserNotificationService()
     ) {
         self.settingsStore = settingsStore
         self.locationProvider = locationProvider
@@ -69,6 +83,7 @@ final class AppState: ObservableObject {
             locationProvider: locationProvider
         )
         self.scheduleCache = scheduleCache
+        self.notificationManager = notificationManager
         displayMode = settingsStore.loadDisplayMode()
         locationMode = settingsStore.loadLocationMode()
         manualCity = settingsStore.loadManualCity()
@@ -85,6 +100,11 @@ final class AppState: ObservableObject {
             Task {
                 await refreshSchedule()
             }
+        }
+
+        Task {
+            await refreshNotificationStatus()
+            await rescheduleNotifications()
         }
     }
 
@@ -199,6 +219,10 @@ final class AppState: ObservableObject {
         }
     }
 
+    func refreshNotificationStatus() async {
+        notificationPermissionSummary = await notificationManager.authorizationSummary()
+    }
+
     func notificationPreference(for prayerName: PrayerName) -> NotificationPreference {
         notificationPreferences.first { $0.prayerName == prayerName }
             ?? NotificationPreference(prayerName: prayerName)
@@ -251,23 +275,28 @@ final class AppState: ObservableObject {
             } catch {
                 cacheMessage = "Unable to update local cache."
             }
+
+            await rescheduleNotifications()
         } catch {
             isLoading = false
             errorMessage = error.localizedDescription
 
             if currentSchedule != nil {
                 cacheMessage = isShowingCachedSchedule ? cacheMessage : "Showing last successful schedule."
+                await rescheduleNotifications()
                 return
             }
 
             if loadCachedScheduleIfAvailable() {
                 errorMessage = "Refresh failed. \(error.localizedDescription)"
+                await rescheduleNotifications()
                 return
             }
 
             loadMockSchedule(location: fallbackLocationContext())
             cacheMessage = "Using temporary mock schedule."
             errorMessage = "Refresh failed. \(error.localizedDescription)"
+            await rescheduleNotifications()
         }
     }
 
@@ -282,6 +311,33 @@ final class AppState: ObservableObject {
         cacheMessage = cacheMessage(for: snapshot)
         lastResolvedAutomaticLocation = snapshot.currentSchedule.location.isManual ? nil : snapshot.currentSchedule.location
         return true
+    }
+
+    private func rescheduleNotifications() async {
+        if !notificationsEnabled {
+            await notificationManager.clearPendingPrayerNotifications()
+            notificationScheduleSummary = "Reminders are off"
+            await refreshNotificationStatus()
+            return
+        }
+
+        let schedules = [currentSchedule, tomorrowSchedule].compactMap { $0 }
+        let entries = PrayerNotificationScheduleGenerator.entries(
+            schedules: schedules,
+            preferences: notificationPreferences,
+            notificationsEnabled: notificationsEnabled
+        )
+
+        do {
+            try await notificationManager.reschedule(entries: entries)
+            notificationScheduleSummary = entries.isEmpty
+                ? "No upcoming reminders"
+                : "\(entries.count) reminders scheduled"
+            await refreshNotificationStatus()
+        } catch {
+            notificationScheduleSummary = error.localizedDescription
+            await refreshNotificationStatus()
+        }
     }
 
     private func cacheMessage(for snapshot: PrayerScheduleCacheSnapshot) -> String {
@@ -321,6 +377,10 @@ final class AppState: ObservableObject {
             sourceSelection: sourceSelection,
             locationMode: locationMode
         )
+
+        Task {
+            await rescheduleNotifications()
+        }
     }
 
     private func reloadForScheduleSettingChange() {

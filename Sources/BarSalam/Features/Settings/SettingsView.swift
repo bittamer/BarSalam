@@ -53,6 +53,9 @@ struct SettingsView: View {
             Section("Notifications") {
                 Toggle("Prayer reminders", isOn: $appState.notificationsEnabled)
 
+                LabeledContent("Permission", value: appState.notificationPermissionSummary)
+                LabeledContent("Schedule", value: appState.notificationScheduleSummary)
+
                 ForEach(PrayerName.allCases) { prayerName in
                     NotificationPreferenceRow(prayerName: prayerName)
                         .environmentObject(appState)
