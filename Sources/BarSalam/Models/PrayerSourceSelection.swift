@@ -17,4 +17,15 @@ enum PrayerSourceSelection: String, CaseIterable, Identifiable {
             return "Mock schedule"
         }
     }
+
+    var providerID: String? {
+        switch self {
+        case .automatic:
+            return nil
+        case .alAdhan:
+            return "aladhan"
+        case .mock:
+            return "mock"
+        }
+    }
 }

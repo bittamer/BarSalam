@@ -4,6 +4,7 @@ import Foundation
 @MainActor
 final class AppState: ObservableObject {
     private let settingsStore: AppSettingsStore
+    private let providerRegistry: PrayerTimeProviderRegistry
 
     @Published var displayMode: MenuBarDisplayMode = .nextPrayer {
         didSet { settingsStore.saveDisplayMode(displayMode) }
@@ -12,28 +13,28 @@ final class AppState: ObservableObject {
     @Published var locationMode: LocationMode = .automatic {
         didSet {
             settingsStore.saveLocationMode(locationMode)
-            loadMockSchedule()
+            reloadForScheduleSettingChange()
         }
     }
 
     @Published var manualCity = "Jakarta" {
         didSet {
             settingsStore.saveManualCity(manualCity)
-            loadMockSchedule()
+            reloadForScheduleSettingChange()
         }
     }
 
     @Published var manualCountryCode = "ID" {
         didSet {
             settingsStore.saveManualCountryCode(manualCountryCode)
-            loadMockSchedule()
+            reloadForScheduleSettingChange()
         }
     }
 
     @Published var sourceSelection: PrayerSourceSelection = .automatic {
         didSet {
             settingsStore.saveSourceSelection(sourceSelection)
-            loadMockSchedule()
+            reloadForScheduleSettingChange()
         }
     }
 
@@ -50,8 +51,12 @@ final class AppState: ObservableObject {
     @Published var isLoading = false
     @Published var errorMessage: String?
 
-    init(settingsStore: AppSettingsStore = AppSettingsStore()) {
+    init(
+        settingsStore: AppSettingsStore = AppSettingsStore(),
+        providerRegistry: PrayerTimeProviderRegistry = .live()
+    ) {
         self.settingsStore = settingsStore
+        self.providerRegistry = providerRegistry
         displayMode = settingsStore.loadDisplayMode()
         locationMode = settingsStore.loadLocationMode()
         manualCity = settingsStore.loadManualCity()
@@ -60,6 +65,12 @@ final class AppState: ObservableObject {
         notificationsEnabled = settingsStore.loadNotificationsEnabled()
         notificationPreferences = settingsStore.loadNotificationPreferences()
         loadMockSchedule()
+
+        if sourceSelection != .mock {
+            Task {
+                await refreshSchedule()
+            }
+        }
     }
 
     var locationSummary: String {
@@ -154,7 +165,9 @@ final class AppState: ObservableObject {
     }
 
     func refresh() {
-        loadMockSchedule()
+        Task {
+            await refreshSchedule()
+        }
     }
 
     func notificationPreference(for prayerName: PrayerName) -> NotificationPreference {
@@ -178,6 +191,38 @@ final class AppState: ObservableObject {
         }
     }
 
+    private func refreshSchedule() async {
+        isLoading = true
+        errorMessage = nil
+
+        if sourceSelection == .mock {
+            loadMockSchedule()
+            return
+        }
+
+        do {
+            let location = mockLocationContext()
+            let provider = providerRegistry.provider(
+                for: location,
+                preferredProviderID: sourceSelection.providerID
+            )
+            let now = Date()
+            let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now
+
+            currentSchedule = try await provider.schedule(for: now, location: location)
+            tomorrowSchedule = try await provider.schedule(for: tomorrow, location: location)
+            isLoading = false
+        } catch {
+            isLoading = false
+            errorMessage = error.localizedDescription
+
+            if currentSchedule == nil {
+                loadMockSchedule()
+                errorMessage = "Using mock schedule. \(error.localizedDescription)"
+            }
+        }
+    }
+
     private func loadMockSchedule() {
         let now = Date()
         let location = mockLocationContext()
@@ -194,6 +239,16 @@ final class AppState: ObservableObject {
         )
         errorMessage = nil
         isLoading = false
+    }
+
+    private func reloadForScheduleSettingChange() {
+        if sourceSelection == .mock {
+            loadMockSchedule()
+        } else {
+            Task {
+                await refreshSchedule()
+            }
+        }
     }
 
     private func updateNotificationPreference(
@@ -238,9 +293,9 @@ final class AppState: ObservableObject {
     private func mockSourceDisplayName() -> String {
         switch sourceSelection {
         case .automatic:
-            return "Automatic (mock schedule)"
+            return "Automatic"
         case .alAdhan:
-            return "AlAdhan (planned)"
+            return "AlAdhan"
         case .mock:
             return "Mock schedule"
         }
