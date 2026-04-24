@@ -8,7 +8,7 @@ struct BarSalamApp: App {
         MenuBarExtra {
             MenuBarPopoverView()
                 .environmentObject(appState)
-                .frame(width: 320)
+                .frame(width: 360)
         } label: {
             Label(appState.menuBarTitle, systemImage: "moon.stars")
         }
@@ -17,7 +17,7 @@ struct BarSalamApp: App {
         Settings {
             SettingsView()
                 .environmentObject(appState)
-                .frame(width: 420, height: 360)
+                .frame(width: 520, height: 560)
         }
     }
 }
