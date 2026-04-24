@@ -62,6 +62,12 @@ struct SettingsView: View {
                         .disabled(!appState.notificationsEnabled)
                 }
             }
+
+            Section("Startup") {
+                Toggle("Launch at login", isOn: $appState.launchAtLoginEnabled)
+                LabeledContent("Status", value: appState.launchAtLoginSummary)
+                LabeledContent("Lifecycle", value: appState.lifecycleSummary)
+            }
         }
         .formStyle(.grouped)
         .padding()

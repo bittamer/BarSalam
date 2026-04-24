@@ -8,6 +8,8 @@ final class AppState: ObservableObject {
     private let refreshCoordinator: PrayerRefreshCoordinator
     private let scheduleCache: PrayerScheduleCache
     private let notificationManager: PrayerNotificationManaging
+    private let launchAtLoginManager: LaunchAtLoginManaging
+    private var lifecycleObserver: AppLifecycleObserver?
     private var lastResolvedAutomaticLocation: LocationContext?
 
     @Published var displayMode: MenuBarDisplayMode = .nextPrayer {
@@ -68,13 +70,21 @@ final class AppState: ObservableObject {
     @Published var cacheMessage: String?
     @Published var notificationPermissionSummary = "Not checked"
     @Published var notificationScheduleSummary = "Reminders are off"
+    @Published var launchAtLoginEnabled = false {
+        didSet {
+            updateLaunchAtLogin()
+        }
+    }
+    @Published var launchAtLoginSummary = "Off"
+    @Published var lifecycleSummary = "Monitoring wake and day changes"
 
     init(
         settingsStore: AppSettingsStore = AppSettingsStore(),
         providerRegistry: PrayerTimeProviderRegistry = .live(),
         locationProvider: LocationProviding = CoreLocationService(),
         scheduleCache: PrayerScheduleCache = PrayerScheduleCache(),
-        notificationManager: PrayerNotificationManaging = UserNotificationService()
+        notificationManager: PrayerNotificationManaging = UserNotificationService(),
+        launchAtLoginManager: LaunchAtLoginManaging = LaunchAtLoginManager()
     ) {
         self.settingsStore = settingsStore
         self.locationProvider = locationProvider
@@ -84,6 +94,7 @@ final class AppState: ObservableObject {
         )
         self.scheduleCache = scheduleCache
         self.notificationManager = notificationManager
+        self.launchAtLoginManager = launchAtLoginManager
         displayMode = settingsStore.loadDisplayMode()
         locationMode = settingsStore.loadLocationMode()
         manualCity = settingsStore.loadManualCity()
@@ -91,6 +102,8 @@ final class AppState: ObservableObject {
         sourceSelection = settingsStore.loadSourceSelection()
         notificationsEnabled = settingsStore.loadNotificationsEnabled()
         notificationPreferences = settingsStore.loadNotificationPreferences()
+        launchAtLoginEnabled = launchAtLoginManager.isEnabled
+        launchAtLoginSummary = launchAtLoginManager.statusDescription
 
         if !loadCachedScheduleIfAvailable() && sourceSelection == .mock {
             loadMockSchedule(location: fallbackLocationContext())
@@ -106,6 +119,11 @@ final class AppState: ObservableObject {
             await refreshNotificationStatus()
             await rescheduleNotifications()
         }
+
+        lifecycleObserver = AppLifecycleObserver { [weak self] in
+            self?.handleLifecycleRefreshNeeded()
+        }
+        lifecycleObserver?.start()
     }
 
     var locationSummary: String {
@@ -244,6 +262,20 @@ final class AppState: ObservableObject {
         }
     }
 
+    private func updateLaunchAtLogin() {
+        do {
+            try launchAtLoginManager.setEnabled(launchAtLoginEnabled)
+            launchAtLoginSummary = launchAtLoginManager.statusDescription
+        } catch {
+            launchAtLoginSummary = error.localizedDescription
+        }
+    }
+
+    private func handleLifecycleRefreshNeeded() {
+        lifecycleSummary = "Refreshing after wake or day change"
+        refresh()
+    }
+
     private func refreshSchedule() async {
         isLoading = true
         errorMessage = nil
@@ -284,12 +316,14 @@ final class AppState: ObservableObject {
             if currentSchedule != nil {
                 cacheMessage = isShowingCachedSchedule ? cacheMessage : "Showing last successful schedule."
                 await rescheduleNotifications()
+                lifecycleSummary = "Monitoring wake and day changes"
                 return
             }
 
             if loadCachedScheduleIfAvailable() {
                 errorMessage = "Refresh failed. \(error.localizedDescription)"
                 await rescheduleNotifications()
+                lifecycleSummary = "Monitoring wake and day changes"
                 return
             }
 
@@ -298,6 +332,8 @@ final class AppState: ObservableObject {
             errorMessage = "Refresh failed. \(error.localizedDescription)"
             await rescheduleNotifications()
         }
+
+        lifecycleSummary = "Monitoring wake and day changes"
     }
 
     private func loadCachedScheduleIfAvailable() -> Bool {
