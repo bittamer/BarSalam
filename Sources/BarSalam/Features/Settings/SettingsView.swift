@@ -29,7 +29,14 @@ struct SettingsView: View {
                 TextField("Country code", text: $appState.manualCountryCode)
                     .disabled(appState.locationMode == .automatic)
 
+                LabeledContent("Permission", value: appState.locationPermissionSummary)
                 LabeledContent("Current", value: appState.locationSummary)
+
+                Button {
+                    appState.refreshLocation()
+                } label: {
+                    Label("Update Location", systemImage: "location.circle")
+                }
             }
 
             Section("Source") {

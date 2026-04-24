@@ -5,6 +5,8 @@ import Foundation
 final class AppState: ObservableObject {
     private let settingsStore: AppSettingsStore
     private let providerRegistry: PrayerTimeProviderRegistry
+    private let locationProvider: LocationProviding
+    private var lastResolvedAutomaticLocation: LocationContext?
 
     @Published var displayMode: MenuBarDisplayMode = .nextPrayer {
         didSet { settingsStore.saveDisplayMode(displayMode) }
@@ -53,10 +55,12 @@ final class AppState: ObservableObject {
 
     init(
         settingsStore: AppSettingsStore = AppSettingsStore(),
-        providerRegistry: PrayerTimeProviderRegistry = .live()
+        providerRegistry: PrayerTimeProviderRegistry = .live(),
+        locationProvider: LocationProviding = CoreLocationService()
     ) {
         self.settingsStore = settingsStore
         self.providerRegistry = providerRegistry
+        self.locationProvider = locationProvider
         displayMode = settingsStore.loadDisplayMode()
         locationMode = settingsStore.loadLocationMode()
         manualCity = settingsStore.loadManualCity()
@@ -66,7 +70,7 @@ final class AppState: ObservableObject {
         notificationPreferences = settingsStore.loadNotificationPreferences()
         loadMockSchedule()
 
-        if sourceSelection != .mock {
+        if sourceSelection != .mock || locationMode == .automatic {
             Task {
                 await refreshSchedule()
             }
@@ -84,10 +88,14 @@ final class AppState: ObservableObject {
     var locationModeSummary: String {
         switch locationMode {
         case .automatic:
-            return "Automatic location"
+            return "Automatic location (\(locationProvider.authorizationStatusDescription))"
         case .manual:
             return "Manual location"
         }
+    }
+
+    var locationPermissionSummary: String {
+        locationProvider.authorizationStatusDescription
     }
 
     var lastUpdated: Date? {
@@ -170,6 +178,12 @@ final class AppState: ObservableObject {
         }
     }
 
+    func refreshLocation() {
+        Task {
+            await refreshSchedule()
+        }
+    }
+
     func notificationPreference(for prayerName: PrayerName) -> NotificationPreference {
         notificationPreferences.first { $0.prayerName == prayerName }
             ?? NotificationPreference(prayerName: prayerName)
@@ -195,13 +209,28 @@ final class AppState: ObservableObject {
         isLoading = true
         errorMessage = nil
 
+        let location: LocationContext
+
+        do {
+            location = try await selectedLocationContext()
+        } catch {
+            isLoading = false
+            errorMessage = error.localizedDescription
+
+            if currentSchedule == nil {
+                loadMockSchedule(location: fallbackLocationContext())
+                errorMessage = "Using fallback location. \(error.localizedDescription)"
+            }
+
+            return
+        }
+
         if sourceSelection == .mock {
-            loadMockSchedule()
+            loadMockSchedule(location: location)
             return
         }
 
         do {
-            let location = mockLocationContext()
             let provider = providerRegistry.provider(
                 for: location,
                 preferredProviderID: sourceSelection.providerID
@@ -223,9 +252,20 @@ final class AppState: ObservableObject {
         }
     }
 
-    private func loadMockSchedule() {
+    private func selectedLocationContext() async throws -> LocationContext {
+        switch locationMode {
+        case .automatic:
+            let location = try await locationProvider.currentLocation()
+            lastResolvedAutomaticLocation = location
+            return location
+        case .manual:
+            return manualLocationContext()
+        }
+    }
+
+    private func loadMockSchedule(location: LocationContext? = nil) {
         let now = Date()
-        let location = mockLocationContext()
+        let location = location ?? fallbackLocationContext()
         let sourceDisplayName = mockSourceDisplayName()
         currentSchedule = PrayerScheduleFixtures.mockToday(
             now: now,
@@ -243,7 +283,9 @@ final class AppState: ObservableObject {
 
     private func reloadForScheduleSettingChange() {
         if sourceSelection == .mock {
-            loadMockSchedule()
+            Task {
+                await refreshSchedule()
+            }
         } else {
             Task {
                 await refreshSchedule()
@@ -273,21 +315,25 @@ final class AppState: ObservableObject {
         }
     }
 
-    private func mockLocationContext() -> LocationContext {
+    private func fallbackLocationContext() -> LocationContext {
         switch locationMode {
         case .automatic:
-            return .mockJakarta
+            return lastResolvedAutomaticLocation ?? .mockJakarta
         case .manual:
-            return LocationContext(
-                latitude: nil,
-                longitude: nil,
-                city: manualCity.isEmpty ? "Manual city" : manualCity,
-                region: nil,
-                countryCode: manualCountryCode.isEmpty ? nil : manualCountryCode.uppercased(),
-                timezoneIdentifier: TimeZone.current.identifier,
-                isManual: true
-            )
+            return manualLocationContext()
         }
+    }
+
+    private func manualLocationContext() -> LocationContext {
+        LocationContext(
+            latitude: nil,
+            longitude: nil,
+            city: manualCity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Manual city" : manualCity,
+            region: nil,
+            countryCode: manualCountryCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : manualCountryCode.uppercased(),
+            timezoneIdentifier: TimeZone.current.identifier,
+            isManual: true
+        )
     }
 
     private func mockSourceDisplayName() -> String {
