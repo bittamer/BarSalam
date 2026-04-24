@@ -83,8 +83,12 @@ final class AppState: ObservableObject {
         providerRegistry: PrayerTimeProviderRegistry = .live(),
         locationProvider: LocationProviding = CoreLocationService(),
         scheduleCache: PrayerScheduleCache = PrayerScheduleCache(),
-        notificationManager: PrayerNotificationManaging = UserNotificationService(),
-        launchAtLoginManager: LaunchAtLoginManaging = LaunchAtLoginManager()
+        notificationManager: PrayerNotificationManaging = AppRuntimeEnvironment.isRunningFromAppBundle
+            ? UserNotificationService()
+            : UnavailableNotificationService(),
+        launchAtLoginManager: LaunchAtLoginManaging = AppRuntimeEnvironment.isRunningFromAppBundle
+            ? LaunchAtLoginManager()
+            : UnavailableLaunchAtLoginManager()
     ) {
         self.settingsStore = settingsStore
         self.locationProvider = locationProvider

@@ -6,8 +6,12 @@ import UserNotifications
 final class UserNotificationService: PrayerNotificationManaging {
     private let center: UNUserNotificationCenter
 
-    init(center: UNUserNotificationCenter = .current()) {
+    init(center: UNUserNotificationCenter) {
         self.center = center
+    }
+
+    convenience init() {
+        self.init(center: .current())
     }
 
     func authorizationSummary() async -> String {

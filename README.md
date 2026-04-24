@@ -38,6 +38,8 @@ swift run BarSalam
 
 This starts the SwiftUI menu bar app directly from SwiftPM.
 
+When launched this way, macOS app-bundle-only integrations such as UserNotifications and launch at login are reported as unavailable. Use the packaged `.app` path below to exercise those features.
+
 ## Package As A Menu Bar App Bundle
 
 ```bash
