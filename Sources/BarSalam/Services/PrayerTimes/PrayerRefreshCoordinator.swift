@@ -76,6 +76,10 @@ final class PrayerRefreshCoordinator {
         switch sourceSelection {
         case .automatic:
             return "Automatic"
+        case .indonesiaMyQuran:
+            return "Indonesia: MyQuran / Kemenag"
+        case .japanMuslimWorldLeague:
+            return "Japan: MWL"
         case .alAdhan:
             return "AlAdhan"
         case .mock:

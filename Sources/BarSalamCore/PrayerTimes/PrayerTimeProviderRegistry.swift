@@ -13,7 +13,13 @@ public struct PrayerTimeProviderRegistry: Sendable {
     }
 
     public static func live() -> PrayerTimeProviderRegistry {
-        PrayerTimeProviderRegistry(providers: [AlAdhanProvider()])
+        PrayerTimeProviderRegistry(
+            providers: [
+                MyQuranIndonesiaProvider(),
+                JapanMuslimWorldLeagueProvider(),
+                AlAdhanProvider()
+            ]
+        )
     }
 
     public func provider(matching providerID: String) -> (any PrayerTimeProvider)? {

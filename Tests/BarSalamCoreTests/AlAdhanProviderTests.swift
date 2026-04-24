@@ -167,6 +167,29 @@ struct PrayerProviderRegistryTests {
 
         #expect(provider.id == "fallback")
     }
+
+    @Test("Live registry uses MyQuran for Indonesia")
+    func liveRegistryUsesMyQuranForIndonesia() {
+        let provider = PrayerTimeProviderRegistry.live().provider(for: .mockJakarta)
+
+        #expect(provider.id == MyQuranIndonesiaProvider.providerID)
+    }
+
+    @Test("Live registry uses Muslim World League preset for Japan")
+    func liveRegistryUsesMuslimWorldLeaguePresetForJapan() {
+        let location = LocationContext(
+            latitude: 35.6762,
+            longitude: 139.6503,
+            city: "Tokyo",
+            countryCode: "JP",
+            timezoneIdentifier: "Asia/Tokyo",
+            isManual: true
+        )
+
+        let provider = PrayerTimeProviderRegistry.live().provider(for: location)
+
+        #expect(provider.id == JapanMuslimWorldLeagueProvider.providerID)
+    }
 }
 
 private struct StubProvider: PrayerTimeProvider {
