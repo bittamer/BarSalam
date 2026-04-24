@@ -4,8 +4,9 @@ import Foundation
 @MainActor
 final class AppState: ObservableObject {
     private let settingsStore: AppSettingsStore
-    private let providerRegistry: PrayerTimeProviderRegistry
     private let locationProvider: LocationProviding
+    private let refreshCoordinator: PrayerRefreshCoordinator
+    private let scheduleCache: PrayerScheduleCache
     private var lastResolvedAutomaticLocation: LocationContext?
 
     @Published var displayMode: MenuBarDisplayMode = .nextPrayer {
@@ -52,15 +53,22 @@ final class AppState: ObservableObject {
 
     @Published var isLoading = false
     @Published var errorMessage: String?
+    @Published var isShowingCachedSchedule = false
+    @Published var cacheMessage: String?
 
     init(
         settingsStore: AppSettingsStore = AppSettingsStore(),
         providerRegistry: PrayerTimeProviderRegistry = .live(),
-        locationProvider: LocationProviding = CoreLocationService()
+        locationProvider: LocationProviding = CoreLocationService(),
+        scheduleCache: PrayerScheduleCache = PrayerScheduleCache()
     ) {
         self.settingsStore = settingsStore
-        self.providerRegistry = providerRegistry
         self.locationProvider = locationProvider
+        self.refreshCoordinator = PrayerRefreshCoordinator(
+            providerRegistry: providerRegistry,
+            locationProvider: locationProvider
+        )
+        self.scheduleCache = scheduleCache
         displayMode = settingsStore.loadDisplayMode()
         locationMode = settingsStore.loadLocationMode()
         manualCity = settingsStore.loadManualCity()
@@ -68,7 +76,10 @@ final class AppState: ObservableObject {
         sourceSelection = settingsStore.loadSourceSelection()
         notificationsEnabled = settingsStore.loadNotificationsEnabled()
         notificationPreferences = settingsStore.loadNotificationPreferences()
-        loadMockSchedule()
+
+        if !loadCachedScheduleIfAvailable() && sourceSelection == .mock {
+            loadMockSchedule(location: fallbackLocationContext())
+        }
 
         if sourceSelection != .mock || locationMode == .automatic {
             Task {
@@ -100,6 +111,10 @@ final class AppState: ObservableObject {
 
     var lastUpdated: Date? {
         currentSchedule?.fetchedAt
+    }
+
+    var cacheSummary: String? {
+        cacheMessage
     }
 
     var progress: PrayerProgress {
@@ -209,58 +224,72 @@ final class AppState: ObservableObject {
         isLoading = true
         errorMessage = nil
 
-        let location: LocationContext
-
         do {
-            location = try await selectedLocationContext()
-        } catch {
-            isLoading = false
-            errorMessage = error.localizedDescription
-
-            if currentSchedule == nil {
-                loadMockSchedule(location: fallbackLocationContext())
-                errorMessage = "Using fallback location. \(error.localizedDescription)"
-            }
-
-            return
-        }
-
-        if sourceSelection == .mock {
-            loadMockSchedule(location: location)
-            return
-        }
-
-        do {
-            let provider = providerRegistry.provider(
-                for: location,
-                preferredProviderID: sourceSelection.providerID
+            let result = try await refreshCoordinator.refresh(
+                locationMode: locationMode,
+                manualLocation: manualLocationContext(),
+                sourceSelection: sourceSelection
             )
-            let now = Date()
-            let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now
 
-            currentSchedule = try await provider.schedule(for: now, location: location)
-            tomorrowSchedule = try await provider.schedule(for: tomorrow, location: location)
+            currentSchedule = result.currentSchedule
+            tomorrowSchedule = result.tomorrowSchedule
             isLoading = false
+            isShowingCachedSchedule = false
+            cacheMessage = nil
+
+            if locationMode == .automatic {
+                lastResolvedAutomaticLocation = result.resolvedLocation
+            }
+
+            do {
+                try scheduleCache.save(
+                    currentSchedule: result.currentSchedule,
+                    tomorrowSchedule: result.tomorrowSchedule,
+                    sourceSelection: sourceSelection,
+                    locationMode: locationMode
+                )
+            } catch {
+                cacheMessage = "Unable to update local cache."
+            }
         } catch {
             isLoading = false
             errorMessage = error.localizedDescription
 
-            if currentSchedule == nil {
-                loadMockSchedule()
-                errorMessage = "Using mock schedule. \(error.localizedDescription)"
+            if currentSchedule != nil {
+                cacheMessage = isShowingCachedSchedule ? cacheMessage : "Showing last successful schedule."
+                return
             }
+
+            if loadCachedScheduleIfAvailable() {
+                errorMessage = "Refresh failed. \(error.localizedDescription)"
+                return
+            }
+
+            loadMockSchedule(location: fallbackLocationContext())
+            cacheMessage = "Using temporary mock schedule."
+            errorMessage = "Refresh failed. \(error.localizedDescription)"
         }
     }
 
-    private func selectedLocationContext() async throws -> LocationContext {
-        switch locationMode {
-        case .automatic:
-            let location = try await locationProvider.currentLocation()
-            lastResolvedAutomaticLocation = location
-            return location
-        case .manual:
-            return manualLocationContext()
+    private func loadCachedScheduleIfAvailable() -> Bool {
+        guard let snapshot = scheduleCache.load() else {
+            return false
         }
+
+        currentSchedule = snapshot.currentSchedule
+        tomorrowSchedule = snapshot.tomorrowSchedule
+        isShowingCachedSchedule = true
+        cacheMessage = cacheMessage(for: snapshot)
+        lastResolvedAutomaticLocation = snapshot.currentSchedule.location.isManual ? nil : snapshot.currentSchedule.location
+        return true
+    }
+
+    private func cacheMessage(for snapshot: PrayerScheduleCacheSnapshot) -> String {
+        if snapshot.isStale() {
+            return "Showing cached data from \(Self.dateFormatter.string(from: snapshot.currentSchedule.date))."
+        }
+
+        return "Showing cached data."
     }
 
     private func loadMockSchedule(location: LocationContext? = nil) {
@@ -278,18 +307,25 @@ final class AppState: ObservableObject {
             sourceDisplayName: sourceDisplayName
         )
         errorMessage = nil
+        isShowingCachedSchedule = false
+        cacheMessage = nil
         isLoading = false
+
+        try? scheduleCache.save(
+            currentSchedule: currentSchedule ?? PrayerScheduleFixtures.mockToday(
+                now: now,
+                location: location,
+                sourceDisplayName: sourceDisplayName
+            ),
+            tomorrowSchedule: tomorrowSchedule,
+            sourceSelection: sourceSelection,
+            locationMode: locationMode
+        )
     }
 
     private func reloadForScheduleSettingChange() {
-        if sourceSelection == .mock {
-            Task {
-                await refreshSchedule()
-            }
-        } else {
-            Task {
-                await refreshSchedule()
-            }
+        Task {
+            await refreshSchedule()
         }
     }
 
@@ -350,6 +386,13 @@ final class AppState: ObservableObject {
     private static let timeFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+
+    private static let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
         return formatter
     }()
 }

@@ -47,6 +47,7 @@ struct SettingsView: View {
                 }
 
                 LabeledContent("Active", value: appState.sourceSummary)
+                LabeledContent("Cache", value: appState.cacheSummary ?? "Fresh after next successful refresh")
             }
 
             Section("Notifications") {

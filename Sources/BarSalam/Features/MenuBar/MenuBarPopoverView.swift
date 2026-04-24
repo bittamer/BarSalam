@@ -70,6 +70,12 @@ struct MenuBarPopoverView: View {
                     .font(.caption)
                     .foregroundStyle(.red)
             }
+
+            if let cacheSummary = appState.cacheSummary {
+                Label(cacheSummary, systemImage: appState.isShowingCachedSchedule ? "externaldrive" : "clock.arrow.circlepath")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -113,7 +119,7 @@ struct MenuBarPopoverView: View {
     private var footer: some View {
         HStack {
             if let lastUpdated = appState.lastUpdated {
-                Text("Updated \(lastUpdated, style: .time)")
+                Text("\(appState.isShowingCachedSchedule ? "Cached" : "Updated") \(lastUpdated, style: .time)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
