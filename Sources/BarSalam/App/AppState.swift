@@ -11,9 +11,13 @@ final class AppState: ObservableObject {
     private let launchAtLoginManager: LaunchAtLoginManaging
     private var lifecycleObserver: AppLifecycleObserver?
     private var lastResolvedAutomaticLocation: LocationContext?
+    private var menuBarRefreshTimer: Timer?
 
     @Published var displayMode: MenuBarDisplayMode = .nextPrayer {
-        didSet { settingsStore.saveDisplayMode(displayMode) }
+        didSet {
+            settingsStore.saveDisplayMode(displayMode)
+            menuBarNow = Date()
+        }
     }
 
     @Published var locationMode: LocationMode = .automatic {
@@ -77,6 +81,7 @@ final class AppState: ObservableObject {
     }
     @Published var launchAtLoginSummary = "Off"
     @Published var lifecycleSummary = "Monitoring wake and day changes"
+    @Published private var menuBarNow = Date()
 
     init(
         settingsStore: AppSettingsStore = AppSettingsStore(),
@@ -123,6 +128,8 @@ final class AppState: ObservableObject {
             self?.handleLifecycleRefreshNeeded()
         }
         lifecycleObserver?.start()
+
+        startMenuBarRefreshTimer()
     }
 
     var locationSummary: String {
@@ -155,8 +162,12 @@ final class AppState: ObservableObject {
     }
 
     var progress: PrayerProgress {
+        progress(at: Date())
+    }
+
+    func progress(at now: Date) -> PrayerProgress {
         NextPrayerCalculator.progress(
-            now: Date(),
+            now: now,
             today: currentSchedule,
             tomorrow: tomorrowSchedule
         )
@@ -182,34 +193,50 @@ final class AppState: ObservableObject {
     }
 
     var menuBarTitle: String {
-        if isLoading {
-            return "Updating"
-        }
+        menuBarTitle(at: menuBarNow)
+    }
 
-        if errorMessage != nil {
-            return "Needs attention"
-        }
-
+    func menuBarTitle(at now: Date) -> String {
         switch displayMode {
         case .iconOnly:
             return ""
         case .nextPrayer:
-            guard let nextPrayer else {
+            if isLoading {
+                return "Updating"
+            }
+
+            if errorMessage != nil {
+                return "Needs attention"
+            }
+
+            guard let nextPrayer = progress(at: now).nextPrayer else {
                 return "BarSalam"
             }
 
             return "\(nextPrayer.name.displayName) \(Self.timeFormatter.string(from: nextPrayer.date))"
         case .countdown:
-            guard let nextPrayer else {
+            if isLoading {
+                return "Updating"
+            }
+
+            if errorMessage != nil {
+                return "Needs attention"
+            }
+
+            guard let nextPrayer = progress(at: now).nextPrayer else {
                 return "BarSalam"
             }
 
-            return "\(nextPrayer.name.displayName) \(countdownText)"
+            return "\(nextPrayer.name.displayName) \(countdownText(at: now))"
         }
     }
 
     var countdownText: String {
-        guard let countdown = progress.countdown else {
+        countdownText(at: Date())
+    }
+
+    func countdownText(at now: Date) -> String {
+        guard let countdown = progress(at: now).countdown else {
             return "soon"
         }
 
@@ -267,6 +294,15 @@ final class AppState: ObservableObject {
             launchAtLoginSummary = launchAtLoginManager.statusDescription
         } catch {
             launchAtLoginSummary = error.localizedDescription
+        }
+    }
+
+    private func startMenuBarRefreshTimer() {
+        menuBarRefreshTimer?.invalidate()
+        menuBarRefreshTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.menuBarNow = Date()
+            }
         }
     }
 
