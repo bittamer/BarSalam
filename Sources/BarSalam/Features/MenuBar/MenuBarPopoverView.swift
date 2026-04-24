@@ -37,7 +37,7 @@ struct MenuBarPopoverView: View {
                 Spacer()
 
                 Button {
-                    appState.lastUpdated = Date()
+                    appState.refresh()
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }
@@ -52,14 +52,26 @@ struct MenuBarPopoverView: View {
             Text("Source: \(appState.sourceSummary)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+
+            if let errorMessage = appState.errorMessage {
+                Text(errorMessage)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
         }
     }
 
     private var footer: some View {
         HStack {
-            Text("Updated \(appState.lastUpdated, style: .time)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            if let lastUpdated = appState.lastUpdated {
+                Text("Updated \(lastUpdated, style: .time)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Not updated yet")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
 
             Spacer()
 

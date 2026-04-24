@@ -8,14 +8,26 @@ let package = Package(
         .macOS(.v13)
     ],
     products: [
+        .library(
+            name: "BarSalamCore",
+            targets: ["BarSalamCore"]
+        ),
         .executable(
             name: "BarSalam",
             targets: ["BarSalam"]
         )
     ],
     targets: [
+        .target(
+            name: "BarSalamCore"
+        ),
         .executableTarget(
-            name: "BarSalam"
+            name: "BarSalam",
+            dependencies: ["BarSalamCore"]
+        ),
+        .testTarget(
+            name: "BarSalamCoreTests",
+            dependencies: ["BarSalamCore"]
         )
     ]
 )
