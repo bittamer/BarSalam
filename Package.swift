@@ -28,6 +28,10 @@ let package = Package(
         .testTarget(
             name: "BarSalamCoreTests",
             dependencies: ["BarSalamCore"]
+        ),
+        .testTarget(
+            name: "BarSalamTests",
+            dependencies: ["BarSalam"]
         )
     ]
 )

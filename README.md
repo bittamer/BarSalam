@@ -2,7 +2,7 @@
 
 BarSalam is a native macOS menu bar app for daily Muslim prayer times.
 
-The current project state implements Phases 0 through 7 from `BAR_SALAM_PLAN.md`: a buildable SwiftUI menu bar shell, utility-app packaging, initial source structure, core prayer-time domain models, next-prayer calculation, focused tests, a richer prayer-time popover, persisted basic settings, provider selection infrastructure, an AlAdhan prayer-time provider, automatic Core Location lookup, reverse-geocoded location context, manual location override, schedule caching, a refresh coordinator, local prayer reminder scheduling, launch-at-login support, and lifecycle refresh after wake or day changes.
+The current project state implements Phases 0 through 8 from `BAR_SALAM_PLAN.md`: a buildable SwiftUI menu bar shell, utility-app packaging, initial source structure, core prayer-time domain models, next-prayer calculation, focused tests, a richer prayer-time popover, persisted basic settings, provider selection infrastructure, an AlAdhan prayer-time provider, automatic Core Location lookup, reverse-geocoded location context, manual location override, schedule caching, a refresh coordinator, local prayer reminder scheduling, launch-at-login support, lifecycle refresh after wake or day changes, integration tests, bundle verification, and a manual QA checklist.
 
 ## Requirements
 
@@ -21,6 +21,14 @@ swift build
 ```bash
 swift test
 ```
+
+## Verify
+
+```bash
+scripts/verify.sh
+```
+
+This runs `swift build`, `swift test`, packages `.build/BarSalam.app`, and checks key bundle metadata.
 
 ## Run During Development
 
@@ -61,7 +69,12 @@ Sources/BarSalamCore/
   PrayerTimes/
 Tests/
   BarSalamCoreTests/
+  BarSalamTests/
 ```
+
+## Manual QA
+
+Use `QA_CHECKLIST.md` for manual MVP checks against a packaged app build.
 
 ## Current Limitations
 
