@@ -5,7 +5,8 @@ import SwiftUI
 @MainActor
 final class StatusItemController: NSObject {
     private let appState: AppState
-    private var statusItem: NSStatusItem?
+    private var iconStatusItem: NSStatusItem?
+    private var textStatusItem: NSStatusItem?
     private let popover = NSPopover()
     private var cancellables = Set<AnyCancellable>()
     private var wakeObserver: NSObjectProtocol?
@@ -37,26 +38,32 @@ final class StatusItemController: NSObject {
     }
 
     private func installStatusItem() {
-        if let statusItem {
-            NSStatusBar.system.removeStatusItem(statusItem)
+        if let iconStatusItem {
+            NSStatusBar.system.removeStatusItem(iconStatusItem)
         }
 
-        let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.isVisible = true
-        self.statusItem = statusItem
-        configureButton()
+        if let textStatusItem {
+            NSStatusBar.system.removeStatusItem(textStatusItem)
+        }
+
+        let iconStatusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let textStatusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        iconStatusItem.isVisible = true
+        textStatusItem.isVisible = false
+        self.iconStatusItem = iconStatusItem
+        self.textStatusItem = textStatusItem
+        configureButton(for: iconStatusItem)
+        configureButton(for: textStatusItem)
         updateStatusItem()
     }
 
-    private func configureButton() {
-        guard let button = statusItem?.button else {
+    private func configureButton(for statusItem: NSStatusItem) {
+        guard let button = statusItem.button else {
             return
         }
 
         button.action = #selector(togglePopover)
         button.target = self
-        button.image = NSImage(systemSymbolName: "moon.stars", accessibilityDescription: "BarSalam")
-        button.image?.isTemplate = true
         button.toolTip = "BarSalam"
     }
 
@@ -108,28 +115,41 @@ final class StatusItemController: NSObject {
     }
 
     private func updateStatusItem() {
-        guard let statusItem, let button = statusItem.button else {
+        guard
+            let iconStatusItem,
+            let textStatusItem,
+            let iconButton = iconStatusItem.button,
+            let textButton = textStatusItem.button
+        else {
             installStatusItem()
             return
         }
 
-        statusItem.isVisible = true
-        button.image = NSImage(systemSymbolName: "moon.stars", accessibilityDescription: "BarSalam")
-        button.image?.isTemplate = true
-        button.isHidden = false
+        iconStatusItem.isVisible = true
+        iconStatusItem.length = NSStatusItem.squareLength
+        iconButton.image = nil
+        iconButton.imagePosition = .noImage
+        iconButton.isHidden = false
+        iconButton.title = "☾"
+        iconButton.font = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .medium)
+        iconButton.toolTip = appState.menuBarTitle.isEmpty ? "BarSalam" : "BarSalam - \(appState.menuBarTitle)"
+
+        textStatusItem.length = NSStatusItem.variableLength
+        textButton.image = nil
+        textButton.imagePosition = .noImage
+        textButton.isHidden = false
+        textButton.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
 
         switch appState.displayMode {
         case .iconOnly:
-            statusItem.length = NSStatusItem.squareLength
-            button.imagePosition = .imageOnly
-            button.title = ""
+            textStatusItem.isVisible = false
+            textButton.title = ""
         case .nextPrayer, .countdown:
-            statusItem.length = NSStatusItem.variableLength
-            button.imagePosition = .imageLeft
-            button.title = " \(appState.menuBarTitle)"
+            textStatusItem.isVisible = true
+            textButton.title = appState.menuBarTitle
         }
 
-        button.toolTip = appState.menuBarTitle.isEmpty ? "BarSalam" : appState.menuBarTitle
+        textButton.toolTip = appState.menuBarTitle.isEmpty ? "BarSalam" : "BarSalam - \(appState.menuBarTitle)"
     }
 
     private func scheduleStatusItemRecoveryChecks() {
@@ -137,7 +157,7 @@ final class StatusItemController: NSObject {
             Task { @MainActor [weak self] in
                 try? await Task.sleep(nanoseconds: UInt64(delay))
 
-                if self?.statusItem?.button == nil {
+                if self?.iconStatusItem?.button == nil {
                     self?.installStatusItem()
                 } else {
                     self?.updateStatusItem()
@@ -163,7 +183,7 @@ final class StatusItemController: NSObject {
                     return
                 }
 
-                if statusItem?.button == nil {
+                if iconStatusItem?.button == nil {
                     installStatusItem()
                 } else {
                     updateStatusItem()
@@ -174,7 +194,7 @@ final class StatusItemController: NSObject {
 
     @objc
     private func togglePopover() {
-        guard let button = statusItem?.button else {
+        guard let button = iconStatusItem?.button ?? textStatusItem?.button else {
             return
         }
 
@@ -185,4 +205,5 @@ final class StatusItemController: NSObject {
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
     }
+
 }

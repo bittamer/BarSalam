@@ -6,6 +6,7 @@ final class BarSalamAppDelegate: NSObject, NSApplicationDelegate {
     private var statusItemController: StatusItemController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
         statusItemController = StatusItemController(appState: appState)
     }
 

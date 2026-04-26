@@ -1,14 +1,19 @@
-import SwiftUI
+import AppKit
 
 @main
-struct BarSalamApp: App {
-    @NSApplicationDelegateAdaptor(BarSalamAppDelegate.self) private var appDelegate
+enum BarSalamApp {
+    @MainActor
+    private static var appDelegate: BarSalamAppDelegate?
 
-    var body: some Scene {
-        Settings {
-            SettingsView()
-                .environmentObject(appDelegate.appState)
-                .frame(width: 520, height: 560)
-        }
+    @MainActor
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = BarSalamAppDelegate()
+
+        appDelegate = delegate
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        app.finishLaunching()
+        app.run()
     }
 }
