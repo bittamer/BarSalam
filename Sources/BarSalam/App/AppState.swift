@@ -219,6 +219,10 @@ final class AppState: ObservableObject {
         menuBarTitle(at: menuBarNow)
     }
 
+    var compactMenuBarTitle: String {
+        compactMenuBarTitle(at: menuBarNow)
+    }
+
     func menuBarTitle(at now: Date) -> String {
         switch displayMode {
         case .iconOnly:
@@ -254,6 +258,41 @@ final class AppState: ObservableObject {
         }
     }
 
+    func compactMenuBarTitle(at now: Date) -> String {
+        switch displayMode {
+        case .iconOnly:
+            return "☾"
+        case .nextPrayer:
+            if isLoading {
+                return "☾ …"
+            }
+
+            if errorMessage != nil {
+                return "☾ !"
+            }
+
+            guard let nextPrayer = progress(at: now).nextPrayer else {
+                return "☾ --:--"
+            }
+
+            return "☾ \(nextPrayer.name.shortDisplayName) \(Self.timeFormatter.string(from: nextPrayer.date))"
+        case .countdown:
+            if isLoading {
+                return "☾ …"
+            }
+
+            if errorMessage != nil {
+                return "☾ !"
+            }
+
+            guard let nextPrayer = progress(at: now).nextPrayer else {
+                return "☾ --"
+            }
+
+            return "☾ \(nextPrayer.name.shortDisplayName) \(compactCountdownText(at: now))"
+        }
+    }
+
     var countdownText: String {
         countdownText(at: Date())
     }
@@ -272,6 +311,22 @@ final class AppState: ObservableObject {
         }
 
         return "in \(minutes)m"
+    }
+
+    private func compactCountdownText(at now: Date) -> String {
+        guard let countdown = progress(at: now).countdown else {
+            return "--"
+        }
+
+        let totalMinutes = max(0, Int(countdown.rounded(.up) / 60))
+        let hours = totalMinutes / 60
+        let minutes = totalMinutes % 60
+
+        if hours > 0 {
+            return "\(hours)h\(minutes)"
+        }
+
+        return "\(minutes)m"
     }
 
     func refresh() {
@@ -561,4 +616,23 @@ final class AppState: ObservableObject {
         formatter.timeStyle = .none
         return formatter
     }()
+}
+
+private extension PrayerName {
+    var shortDisplayName: String {
+        switch self {
+        case .fajr:
+            return "F"
+        case .sunrise:
+            return "S"
+        case .dhuhr:
+            return "D"
+        case .asr:
+            return "A"
+        case .maghrib:
+            return "M"
+        case .isha:
+            return "I"
+        }
+    }
 }
