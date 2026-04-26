@@ -8,4 +8,16 @@ final class BarSalamAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItemController = StatusItemController(appState: appState)
     }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        statusItemController?.recoverStatusItem()
+    }
+
+    func applicationShouldHandleReopen(
+        _ sender: NSApplication,
+        hasVisibleWindows flag: Bool
+    ) -> Bool {
+        statusItemController?.recoverStatusItem()
+        return false
+    }
 }

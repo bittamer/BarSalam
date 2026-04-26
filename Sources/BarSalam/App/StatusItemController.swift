@@ -22,6 +22,7 @@ final class StatusItemController: NSObject {
         installStatusItem()
         observeAppState()
         observeSystemStatusBarChanges()
+        scheduleStatusItemRecoveryChecks()
         updateStatusItem()
     }
 
@@ -41,6 +42,7 @@ final class StatusItemController: NSObject {
         }
 
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem.isVisible = true
         self.statusItem = statusItem
         configureButton()
         updateStatusItem()
@@ -62,6 +64,7 @@ final class StatusItemController: NSObject {
         appState.objectWillChange
             .sink { [weak self] _ in
                 Task { @MainActor in
+                    await Task.yield()
                     self?.updateStatusItem()
                 }
             }
@@ -100,13 +103,20 @@ final class StatusItemController: NSObject {
         }
     }
 
+    func recoverStatusItem() {
+        restoreStatusItemAfterSystemWake()
+    }
+
     private func updateStatusItem() {
         guard let statusItem, let button = statusItem.button else {
+            installStatusItem()
             return
         }
 
+        statusItem.isVisible = true
         button.image = NSImage(systemSymbolName: "moon.stars", accessibilityDescription: "BarSalam")
         button.image?.isTemplate = true
+        button.isHidden = false
 
         switch appState.displayMode {
         case .iconOnly:
@@ -120,6 +130,20 @@ final class StatusItemController: NSObject {
         }
 
         button.toolTip = appState.menuBarTitle.isEmpty ? "BarSalam" : appState.menuBarTitle
+    }
+
+    private func scheduleStatusItemRecoveryChecks() {
+        for delay in [500_000_000, 2_000_000_000] {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(delay))
+
+                if self?.statusItem?.button == nil {
+                    self?.installStatusItem()
+                } else {
+                    self?.updateStatusItem()
+                }
+            }
+        }
     }
 
     private func restoreStatusItemAfterSystemWake() {
