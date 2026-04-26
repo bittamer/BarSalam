@@ -1,4 +1,5 @@
 import BarSalamCore
+import Combine
 import Foundation
 
 @MainActor
@@ -12,11 +13,13 @@ final class AppState: ObservableObject {
     private var lifecycleObserver: AppLifecycleObserver?
     private var lastResolvedAutomaticLocation: LocationContext?
     private var menuBarRefreshTimer: Timer?
+    let menuBarNeedsUpdate = PassthroughSubject<Void, Never>()
 
     @Published var displayMode: MenuBarDisplayMode = .nextPrayer {
         didSet {
             settingsStore.saveDisplayMode(displayMode)
             menuBarNow = Date()
+            menuBarNeedsUpdate.send()
         }
     }
 
@@ -57,8 +60,16 @@ final class AppState: ObservableObject {
         }
     }
 
-    @Published var currentSchedule: PrayerSchedule?
-    @Published var tomorrowSchedule: PrayerSchedule?
+    @Published var currentSchedule: PrayerSchedule? {
+        didSet {
+            menuBarNeedsUpdate.send()
+        }
+    }
+    @Published var tomorrowSchedule: PrayerSchedule? {
+        didSet {
+            menuBarNeedsUpdate.send()
+        }
+    }
     @Published var notificationPreferences = NotificationPreference.defaults {
         didSet {
             settingsStore.saveNotificationPreferences(notificationPreferences)
@@ -68,8 +79,16 @@ final class AppState: ObservableObject {
         }
     }
 
-    @Published var isLoading = false
-    @Published var errorMessage: String?
+    @Published var isLoading = false {
+        didSet {
+            menuBarNeedsUpdate.send()
+        }
+    }
+    @Published var errorMessage: String? {
+        didSet {
+            menuBarNeedsUpdate.send()
+        }
+    }
     @Published var isShowingCachedSchedule = false
     @Published var cacheMessage: String?
     @Published var notificationPermissionSummary = "Not checked"
@@ -81,7 +100,11 @@ final class AppState: ObservableObject {
     }
     @Published var launchAtLoginSummary = "Off"
     @Published var lifecycleSummary = "Monitoring wake and day changes"
-    @Published private var menuBarNow = Date()
+    @Published private var menuBarNow = Date() {
+        didSet {
+            menuBarNeedsUpdate.send()
+        }
+    }
 
     init(
         settingsStore: AppSettingsStore = AppSettingsStore(),
