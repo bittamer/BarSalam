@@ -12,6 +12,10 @@ let package = Package(
             name: "BarSalamCore",
             targets: ["BarSalamCore"]
         ),
+        .library(
+            name: "BarSalamShared",
+            targets: ["BarSalamShared"]
+        ),
         .executable(
             name: "BarSalam",
             targets: ["BarSalam"]
@@ -21,17 +25,31 @@ let package = Package(
         .target(
             name: "BarSalamCore"
         ),
+        .target(
+            name: "BarSalamShared",
+            dependencies: ["BarSalamCore"]
+        ),
         .executableTarget(
             name: "BarSalam",
-            dependencies: ["BarSalamCore"]
+            dependencies: [
+                "BarSalamCore",
+                "BarSalamShared"
+            ]
         ),
         .testTarget(
             name: "BarSalamCoreTests",
             dependencies: ["BarSalamCore"]
         ),
         .testTarget(
+            name: "BarSalamSharedTests",
+            dependencies: ["BarSalamShared"]
+        ),
+        .testTarget(
             name: "BarSalamTests",
-            dependencies: ["BarSalam"]
+            dependencies: [
+                "BarSalam",
+                "BarSalamShared"
+            ]
         )
     ]
 )
