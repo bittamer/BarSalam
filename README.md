@@ -8,7 +8,17 @@ The current project state implements Phases 0 through 8 from `BAR_SALAM_PLAN.md`
 
 - macOS 13 or later
 - Swift 6 toolchain
-- Full Xcode is recommended for normal app development, but the current shell can be built with the command-line Swift toolchain.
+- Full Xcode 26.5 is required for widget-extension development and verification.
+- The current SwiftPM app/core targets remain macOS 13 compatible.
+- The planned WidgetKit extension targets macOS 14 or later for native Desktop and Notification Center widgets, while avoiding Tahoe-only APIs unless they become necessary.
+
+For widget work, the active developer directory must point at full Xcode and the Xcode license must be accepted:
+
+```bash
+sudo xcodebuild -license accept
+sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer
+xcodebuild -version
+```
 
 ## Build
 
@@ -91,4 +101,4 @@ Use `QA_CHECKLIST.md` for manual MVP checks against a packaged app build.
 - Japan currently uses the Muslim World League calculation preset through AlAdhan because a stable national official JSON API was not identified.
 - Manual location uses city/country address lookup for providers; manual coordinate entry is future work.
 - Launch at login uses macOS `SMAppService` and may show `Requires approval` depending on system settings and app installation context.
-- `xcodebuild` verification requires full Xcode to be selected with `xcode-select`; this environment currently has Command Line Tools active.
+- Widget support is planned in `BAR_SALAM_WIDGET_IMPLEMENTATION_PLAN.md`; the current SwiftPM-only package script does not yet embed a WidgetKit extension.
