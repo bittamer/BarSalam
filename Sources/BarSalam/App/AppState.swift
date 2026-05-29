@@ -1,4 +1,5 @@
 import BarSalamCore
+import BarSalamShared
 import Combine
 import Foundation
 
@@ -10,6 +11,8 @@ final class AppState: ObservableObject {
     private let scheduleCache: PrayerScheduleCache
     private let notificationManager: PrayerNotificationManaging
     private let launchAtLoginManager: LaunchAtLoginManaging
+    private let widgetSnapshotStore: BarSalamWidgetSnapshotStore?
+    private let widgetTimelineReloader: any WidgetTimelineReloading
     private var lifecycleObserver: AppLifecycleObserver?
     private var lastResolvedAutomaticLocation: LocationContext?
     private var menuBarRefreshTimer: Timer?
@@ -116,7 +119,9 @@ final class AppState: ObservableObject {
             : UnavailableNotificationService(),
         launchAtLoginManager: LaunchAtLoginManaging = AppRuntimeEnvironment.isRunningFromAppBundle
             ? LaunchAtLoginManager()
-            : UnavailableLaunchAtLoginManager()
+            : UnavailableLaunchAtLoginManager(),
+        widgetSnapshotStore: BarSalamWidgetSnapshotStore? = try? BarSalamWidgetSnapshotStore(),
+        widgetTimelineReloader: any WidgetTimelineReloading = WidgetReloadService()
     ) {
         self.settingsStore = settingsStore
         self.locationProvider = locationProvider
@@ -127,6 +132,8 @@ final class AppState: ObservableObject {
         self.scheduleCache = scheduleCache
         self.notificationManager = notificationManager
         self.launchAtLoginManager = launchAtLoginManager
+        self.widgetSnapshotStore = widgetSnapshotStore
+        self.widgetTimelineReloader = widgetTimelineReloader
         displayMode = settingsStore.loadDisplayMode()
         locationMode = settingsStore.loadLocationMode()
         manualCity = settingsStore.loadManualCity()
@@ -429,6 +436,7 @@ final class AppState: ObservableObject {
                 cacheMessage = "Unable to update local cache."
             }
 
+            publishWidgetSnapshot()
             await rescheduleNotifications()
         } catch {
             isLoading = false
@@ -436,28 +444,32 @@ final class AppState: ObservableObject {
 
             if currentSchedule != nil {
                 cacheMessage = isShowingCachedSchedule ? cacheMessage : "Showing last successful schedule."
+                publishWidgetSnapshot()
                 await rescheduleNotifications()
                 lifecycleSummary = "Monitoring wake and day changes"
                 return
             }
 
-            if loadCachedScheduleIfAvailable() {
+            if loadCachedScheduleIfAvailable(publishWidgetSnapshot: false) {
                 errorMessage = "Refresh failed. \(error.localizedDescription)"
+                publishWidgetSnapshot()
                 await rescheduleNotifications()
                 lifecycleSummary = "Monitoring wake and day changes"
                 return
             }
 
-            loadMockSchedule(location: fallbackLocationContext())
-            cacheMessage = "Using temporary mock schedule."
-            errorMessage = "Refresh failed. \(error.localizedDescription)"
+            loadMockSchedule(
+                location: fallbackLocationContext(),
+                errorMessage: "Refresh failed. \(error.localizedDescription)",
+                cacheMessage: "Using temporary mock schedule."
+            )
             await rescheduleNotifications()
         }
 
         lifecycleSummary = "Monitoring wake and day changes"
     }
 
-    private func loadCachedScheduleIfAvailable() -> Bool {
+    private func loadCachedScheduleIfAvailable(publishWidgetSnapshot shouldPublishWidgetSnapshot: Bool = true) -> Bool {
         guard let snapshot = scheduleCache.load() else {
             return false
         }
@@ -467,6 +479,11 @@ final class AppState: ObservableObject {
         isShowingCachedSchedule = true
         cacheMessage = cacheMessage(for: snapshot)
         lastResolvedAutomaticLocation = snapshot.currentSchedule.location.isManual ? nil : snapshot.currentSchedule.location
+
+        if shouldPublishWidgetSnapshot {
+            publishWidgetSnapshot()
+        }
+
         return true
     }
 
@@ -505,7 +522,11 @@ final class AppState: ObservableObject {
         return "Showing cached data."
     }
 
-    private func loadMockSchedule(location: LocationContext? = nil) {
+    private func loadMockSchedule(
+        location: LocationContext? = nil,
+        errorMessage: String? = nil,
+        cacheMessage: String? = nil
+    ) {
         let now = Date()
         let location = location ?? fallbackLocationContext()
         let sourceDisplayName = mockSourceDisplayName()
@@ -519,9 +540,9 @@ final class AppState: ObservableObject {
             location: location,
             sourceDisplayName: sourceDisplayName
         )
-        errorMessage = nil
+        self.errorMessage = errorMessage
         isShowingCachedSchedule = false
-        cacheMessage = nil
+        self.cacheMessage = cacheMessage
         isLoading = false
 
         try? scheduleCache.save(
@@ -535,8 +556,31 @@ final class AppState: ObservableObject {
             locationMode: locationMode
         )
 
+        publishWidgetSnapshot(savedAt: now)
+
         Task {
             await rescheduleNotifications()
+        }
+    }
+
+    private func publishWidgetSnapshot(savedAt: Date = Date()) {
+        guard let widgetSnapshotStore else {
+            return
+        }
+
+        let snapshot = BarSalamWidgetSnapshotFactory.makeSnapshot(
+            savedAt: savedAt,
+            currentSchedule: currentSchedule,
+            tomorrowSchedule: tomorrowSchedule,
+            isShowingCachedSchedule: isShowingCachedSchedule,
+            errorMessage: errorMessage
+        )
+
+        do {
+            try widgetSnapshotStore.save(snapshot)
+            widgetTimelineReloader.reloadBarSalamTimelines()
+        } catch {
+            // Widget publishing is best-effort; the menu bar app remains authoritative.
         }
     }
 
