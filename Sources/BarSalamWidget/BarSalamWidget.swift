@@ -2,20 +2,25 @@ import BarSalamShared
 import SwiftUI
 import WidgetKit
 
-struct BarSalamWidgetEntry: TimelineEntry {
-    let date: Date
-}
+extension BarSalamWidgetEntry: @retroactive TimelineEntry {}
 
 struct BarSalamWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> BarSalamWidgetEntry {
-        BarSalamWidgetEntry(date: Date())
+        BarSalamWidgetEntry.placeholder()
     }
 
     func getSnapshot(
         in context: Context,
         completion: @escaping (BarSalamWidgetEntry) -> Void
     ) {
-        completion(BarSalamWidgetEntry(date: Date()))
+        let now = Date()
+        let snapshot = context.isPreview ? .empty(savedAt: now) : loadSnapshot()
+        completion(
+            BarSalamWidgetTimelineBuilder.makeEntry(
+                from: snapshot,
+                at: now
+            )
+        )
     }
 
     func getTimeline(
@@ -23,13 +28,26 @@ struct BarSalamWidgetProvider: TimelineProvider {
         completion: @escaping (Timeline<BarSalamWidgetEntry>) -> Void
     ) {
         let now = Date()
-        let nextRefresh = Calendar.current.date(byAdding: .hour, value: 1, to: now) ?? now
+        let snapshot = loadSnapshot()
+        let barSalamTimeline = BarSalamWidgetTimelineBuilder.buildTimeline(
+            from: snapshot,
+            now: now
+        )
+
         let timeline = Timeline(
-            entries: [BarSalamWidgetEntry(date: now)],
-            policy: .after(nextRefresh)
+            entries: barSalamTimeline.entries,
+            policy: .after(barSalamTimeline.reloadAfter)
         )
 
         completion(timeline)
+    }
+
+    private func loadSnapshot() -> BarSalamWidgetSnapshot {
+        do {
+            return try BarSalamWidgetSnapshotStore().load()
+        } catch {
+            return .empty(errorMessage: "Open BarSalam to load widget data.")
+        }
     }
 }
 
@@ -54,7 +72,7 @@ struct BarSalamWidgetView: View {
                 .font(.title3.weight(.semibold))
                 .lineLimit(1)
 
-            Text("Open BarSalam to load widget data")
+            Text(detailText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
@@ -64,6 +82,27 @@ struct BarSalamWidgetView: View {
                 .foregroundStyle(.tertiary)
         }
         .containerBackground(.background, for: .widget)
+    }
+
+    private var detailText: String {
+        if let errorMessage = entry.errorMessage {
+            return errorMessage
+        }
+
+        switch entry.renderState {
+        case .placeholder, .empty:
+            return "Open BarSalam to load widget data"
+        case .normal:
+            if let nextPrayer = entry.nextPrayer {
+                return "Next: \(nextPrayer.name.displayName)"
+            }
+
+            return "No upcoming prayer found"
+        case .stale:
+            return "Refresh needed"
+        case .error:
+            return "Widget data unavailable"
+        }
     }
 }
 

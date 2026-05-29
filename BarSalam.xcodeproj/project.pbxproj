@@ -56,6 +56,8 @@
 		330000000000000000000002 /* BarSalamWidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230000000000000000000002 /* BarSalamWidgetSnapshot.swift */; };
 		330000000000000000000003 /* BarSalamWidgetSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230000000000000000000003 /* BarSalamWidgetSnapshotStore.swift */; };
 		330000000000000000000004 /* BarSalamWidgetSnapshotFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230000000000000000000004 /* BarSalamWidgetSnapshotFactory.swift */; };
+		330000000000000000000005 /* BarSalamWidgetEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230000000000000000000005 /* BarSalamWidgetEntry.swift */; };
+		330000000000000000000006 /* BarSalamWidgetTimelineBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230000000000000000000006 /* BarSalamWidgetTimelineBuilder.swift */; };
 		340000000000000000000001 /* BarSalamWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 240000000000000000000001 /* BarSalamWidget.swift */; };
 		350000000000000000000001 /* libBarSalamCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 100000000000000000000021 /* libBarSalamCore.a */; };
 		350000000000000000000002 /* libBarSalamShared.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 100000000000000000000022 /* libBarSalamShared.a */; };
@@ -151,6 +153,8 @@
 		230000000000000000000002 /* BarSalamWidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widget/BarSalamWidgetSnapshot.swift; sourceTree = "<group>"; };
 		230000000000000000000003 /* BarSalamWidgetSnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widget/BarSalamWidgetSnapshotStore.swift; sourceTree = "<group>"; };
 		230000000000000000000004 /* BarSalamWidgetSnapshotFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widget/BarSalamWidgetSnapshotFactory.swift; sourceTree = "<group>"; };
+		230000000000000000000005 /* BarSalamWidgetEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widget/BarSalamWidgetEntry.swift; sourceTree = "<group>"; };
+		230000000000000000000006 /* BarSalamWidgetTimelineBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widget/BarSalamWidgetTimelineBuilder.swift; sourceTree = "<group>"; };
 		240000000000000000000001 /* BarSalamWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarSalamWidget.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -303,6 +307,8 @@
 				230000000000000000000002 /* BarSalamWidgetSnapshot.swift */,
 				230000000000000000000003 /* BarSalamWidgetSnapshotStore.swift */,
 				230000000000000000000004 /* BarSalamWidgetSnapshotFactory.swift */,
+				230000000000000000000005 /* BarSalamWidgetEntry.swift */,
+				230000000000000000000006 /* BarSalamWidgetTimelineBuilder.swift */,
 			);
 			path = BarSalamShared;
 			sourceTree = "<group>";
@@ -489,6 +495,8 @@
 				330000000000000000000002 /* BarSalamWidgetSnapshot.swift in Sources */,
 				330000000000000000000003 /* BarSalamWidgetSnapshotStore.swift in Sources */,
 				330000000000000000000004 /* BarSalamWidgetSnapshotFactory.swift in Sources */,
+				330000000000000000000005 /* BarSalamWidgetEntry.swift in Sources */,
+				330000000000000000000006 /* BarSalamWidgetTimelineBuilder.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
