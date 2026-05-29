@@ -1,3 +1,4 @@
+import BarSalamCore
 import BarSalamShared
 import SwiftUI
 import WidgetKit
@@ -53,55 +54,242 @@ struct BarSalamWidgetProvider: TimelineProvider {
 
 struct BarSalamWidgetView: View {
     let entry: BarSalamWidgetEntry
+    @Environment(\.widgetFamily) private var widgetFamily
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: "moon.stars.fill")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-
-                Text("BarSalam")
-                    .font(.headline)
-                    .lineLimit(1)
+        Group {
+            switch widgetFamily {
+            case .systemMedium:
+                MediumPrayerWidgetView(entry: entry)
+            default:
+                SmallPrayerWidgetView(entry: entry)
             }
-
-            Spacer(minLength: 4)
-
-            Text("Prayer times")
-                .font(.title3.weight(.semibold))
-                .lineLimit(1)
-
-            Text(detailText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
-
-            Text(entry.date, style: .time)
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.tertiary)
         }
         .containerBackground(.background, for: .widget)
     }
+}
 
-    private var detailText: String {
-        if let errorMessage = entry.errorMessage {
-            return errorMessage
-        }
+private struct SmallPrayerWidgetView: View {
+    let entry: BarSalamWidgetEntry
 
-        switch entry.renderState {
-        case .placeholder, .empty:
-            return "Open BarSalam to load widget data"
-        case .normal:
-            if let nextPrayer = entry.nextPrayer {
-                return "Next: \(nextPrayer.name.displayName)"
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            WidgetHeader()
+
+            Spacer(minLength: 2)
+
+            if entry.shouldShowStateOnly {
+                WidgetStateView(entry: entry, compact: true)
+            } else {
+                NextPrayerBlock(entry: entry, compact: true)
             }
 
-            return "No upcoming prayer found"
-        case .stale:
-            return "Refresh needed"
-        case .error:
-            return "Widget data unavailable"
+            Spacer(minLength: 2)
+
+            WidgetStatusLabel(entry: entry)
+            WidgetMetadataLine(systemImage: "location", text: entry.locationDisplayName)
+        }
+        .padding(14)
+    }
+}
+
+private struct MediumPrayerWidgetView: View {
+    let entry: BarSalamWidgetEntry
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 8) {
+                WidgetHeader()
+
+                if entry.shouldShowStateOnly {
+                    WidgetStateView(entry: entry, compact: false)
+                } else {
+                    NextPrayerBlock(entry: entry, compact: false)
+                }
+
+                Spacer(minLength: 0)
+
+                WidgetStatusLabel(entry: entry)
+                WidgetMetadataLine(systemImage: "location", text: entry.locationDisplayName)
+                WidgetMetadataLine(systemImage: "checkmark.seal", text: entry.sourceDisplayName)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if entry.orderedPrayers.isEmpty {
+                WidgetStateView(entry: entry, compact: false)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                PrayerListView(entry: entry)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(14)
+    }
+}
+
+private struct WidgetHeader: View {
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "moon.stars.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 18, height: 18)
+
+            Text("BarSalam")
+                .font(.headline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+private struct NextPrayerBlock: View {
+    let entry: BarSalamWidgetEntry
+    var compact: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: compact ? 4 : 6) {
+            Text(entry.nextPrayer?.name.displayName ?? "No upcoming prayer")
+                .font(compact ? .title2.weight(.semibold) : .title.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                if let date = entry.nextPrayer?.date {
+                    Text(date, style: .time)
+                        .font(compact ? .title3.weight(.medium).monospacedDigit() : .title2.weight(.medium).monospacedDigit())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.76)
+                } else {
+                    Text("--:--")
+                        .font(compact ? .title3.weight(.medium).monospacedDigit() : .title2.weight(.medium).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+
+                if let countdownReferenceDate = entry.countdownReferenceDate {
+                    Text(countdownReferenceDate, style: .relative)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+
+            if entry.didUseTomorrowSchedule {
+                Text("Tomorrow")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+    }
+}
+
+private struct PrayerListView: View {
+    let entry: BarSalamWidgetEntry
+
+    var body: some View {
+        VStack(spacing: 3) {
+            ForEach(entry.orderedPrayers) { prayer in
+                PrayerRow(
+                    prayer: prayer,
+                    isNext: prayer.name == entry.nextPrayer?.name && !entry.didUseTomorrowSchedule
+                )
+            }
+        }
+        .padding(.top, 1)
+    }
+}
+
+private struct PrayerRow: View {
+    let prayer: PrayerTime
+    var isNext: Bool
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Circle()
+                .fill(isNext ? Color.accentColor : Color.secondary.opacity(0.28))
+                .frame(width: 6, height: 6)
+
+            Text(prayer.name.displayName)
+                .font(.caption.weight(isNext ? .semibold : .regular))
+                .lineLimit(1)
+                .minimumScaleFactor(0.78)
+
+            Spacer(minLength: 6)
+
+            Text(prayer.date, style: .time)
+                .font(.caption.monospacedDigit().weight(isNext ? .semibold : .regular))
+                .foregroundStyle(isNext ? Color.primary : Color.secondary)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background {
+            if isNext {
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color.accentColor.opacity(0.12))
+            }
+        }
+    }
+}
+
+private struct WidgetStatusLabel: View {
+    let entry: BarSalamWidgetEntry
+
+    var body: some View {
+        if let statusText = entry.statusText {
+            Label(statusText, systemImage: entry.statusSystemImage)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(entry.statusTint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+    }
+}
+
+private struct WidgetMetadataLine: View {
+    var systemImage: String
+    var text: String
+
+    var body: some View {
+        Label {
+            Text(text)
+                .font(.caption2)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .foregroundStyle(.secondary)
+        } icon: {
+            Image(systemName: systemImage)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.tertiary)
+                .frame(width: 12)
+        }
+    }
+}
+
+private struct WidgetStateView: View {
+    let entry: BarSalamWidgetEntry
+    var compact: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: compact ? 5 : 8) {
+            Image(systemName: entry.stateSystemImage)
+                .font(.system(size: compact ? 20 : 24, weight: .semibold))
+                .foregroundStyle(entry.statusTint)
+
+            Text(entry.stateTitle)
+                .font(compact ? .headline.weight(.semibold) : .title3.weight(.semibold))
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+
+            Text(entry.stateMessage)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(compact ? 2 : 3)
+                .minimumScaleFactor(0.78)
         }
     }
 }
@@ -126,3 +314,205 @@ struct BarSalamWidgetBundle: WidgetBundle {
         BarSalamNextPrayerWidget()
     }
 }
+
+private extension BarSalamWidgetEntry {
+    var shouldShowStateOnly: Bool {
+        switch renderState {
+        case .placeholder, .empty, .error:
+            return true
+        case .normal, .stale:
+            return nextPrayer == nil
+        }
+    }
+
+    var statusText: String? {
+        if let errorMessage, !errorMessage.isEmpty, renderState != .error {
+            return errorMessage
+        }
+
+        if isShowingCachedSchedule {
+            return "Showing cached times"
+        }
+
+        if renderState == .stale || isExpired {
+            return "Refresh needed"
+        }
+
+        if isStale {
+            return "Cached"
+        }
+
+        return nil
+    }
+
+    var statusSystemImage: String {
+        if renderState == .stale || isExpired {
+            return "clock.arrow.circlepath"
+        }
+
+        if errorMessage != nil {
+            return "exclamationmark.triangle"
+        }
+
+        return "externaldrive"
+    }
+
+    var statusTint: Color {
+        switch renderState {
+        case .error:
+            return .red
+        case .stale:
+            return .orange
+        case .placeholder, .empty:
+            return .secondary
+        case .normal:
+            return errorMessage == nil ? .secondary : .orange
+        }
+    }
+
+    var stateSystemImage: String {
+        switch renderState {
+        case .placeholder, .empty:
+            return "moon.stars"
+        case .normal:
+            return "clock"
+        case .stale:
+            return "clock.arrow.circlepath"
+        case .error:
+            return "exclamationmark.triangle"
+        }
+    }
+
+    var stateTitle: String {
+        switch renderState {
+        case .placeholder, .empty:
+            return "Open BarSalam"
+        case .normal:
+            return "No upcoming prayer found"
+        case .stale:
+            return "Refresh needed"
+        case .error:
+            return "Widget data unavailable"
+        }
+    }
+
+    var stateMessage: String {
+        if let errorMessage, !errorMessage.isEmpty {
+            return errorMessage
+        }
+
+        switch renderState {
+        case .placeholder, .empty:
+            return "Open BarSalam to load prayer times."
+        case .normal:
+            return "Open BarSalam to refresh today's schedule."
+        case .stale:
+            return "Showing old prayer times. Open BarSalam to refresh."
+        case .error:
+            return "Open BarSalam to load widget data."
+        }
+    }
+}
+
+#if DEBUG
+struct BarSalamWidgetViewPreviews: PreviewProvider {
+    static var previews: some View {
+        Group {
+            BarSalamWidgetView(entry: .previewNormal)
+                .previewContext(WidgetPreviewContext(family: .systemSmall))
+                .previewDisplayName("Small Normal")
+
+            BarSalamWidgetView(entry: .previewStale)
+                .previewContext(WidgetPreviewContext(family: .systemSmall))
+                .previewDisplayName("Small Stale")
+
+            BarSalamWidgetView(entry: .previewEmpty)
+                .previewContext(WidgetPreviewContext(family: .systemSmall))
+                .previewDisplayName("Small Empty")
+
+            BarSalamWidgetView(entry: .previewLongLocation)
+                .previewContext(WidgetPreviewContext(family: .systemMedium))
+                .previewDisplayName("Medium Long Location")
+
+            BarSalamWidgetView(entry: .previewError)
+                .previewContext(WidgetPreviewContext(family: .systemMedium))
+                .previewDisplayName("Medium Error")
+        }
+    }
+}
+
+private extension BarSalamWidgetEntry {
+    static var previewNormal: BarSalamWidgetEntry {
+        let prayers = previewPrayers()
+        return BarSalamWidgetEntry(
+            date: previewDate(hour: 13, minute: 0),
+            renderState: .normal,
+            nextPrayer: prayers[3],
+            countdownReferenceDate: prayers[3].date,
+            orderedPrayers: prayers,
+            locationDisplayName: "Jakarta, ID",
+            sourceDisplayName: "Indonesia: MyQuran / Kemenag"
+        )
+    }
+
+    static var previewLongLocation: BarSalamWidgetEntry {
+        var entry = previewNormal
+        entry.locationDisplayName = "Minato City, Tokyo Metropolis, JP"
+        entry.sourceDisplayName = "Japan: MWL"
+        return entry
+    }
+
+    static var previewStale: BarSalamWidgetEntry {
+        BarSalamWidgetEntry(
+            date: previewDate(hour: 8, minute: 0),
+            renderState: .stale,
+            locationDisplayName: "Tokyo, JP",
+            sourceDisplayName: "Japan: MWL",
+            isShowingCachedSchedule: true,
+            isStale: true,
+            isExpired: true
+        )
+    }
+
+    static var previewEmpty: BarSalamWidgetEntry {
+        BarSalamWidgetEntry(
+            date: previewDate(hour: 8, minute: 0),
+            renderState: .empty
+        )
+    }
+
+    static var previewError: BarSalamWidgetEntry {
+        BarSalamWidgetEntry(
+            date: previewDate(hour: 8, minute: 0),
+            renderState: .error,
+            errorMessage: "Open BarSalam to load widget data."
+        )
+    }
+
+    static func previewPrayers() -> [PrayerTime] {
+        [
+            PrayerTime(name: .fajr, date: previewDate(hour: 4, minute: 45)),
+            PrayerTime(name: .sunrise, date: previewDate(hour: 5, minute: 58)),
+            PrayerTime(name: .dhuhr, date: previewDate(hour: 12, minute: 2)),
+            PrayerTime(name: .asr, date: previewDate(hour: 15, minute: 18)),
+            PrayerTime(name: .maghrib, date: previewDate(hour: 17, minute: 58)),
+            PrayerTime(name: .isha, date: previewDate(hour: 19, minute: 8))
+        ]
+    }
+
+    static func previewDate(hour: Int, minute: Int) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Jakarta")!
+        return calendar.date(
+            from: DateComponents(
+                timeZone: calendar.timeZone,
+                year: 2026,
+                month: 5,
+                day: 29,
+                hour: hour,
+                minute: minute
+            )
+        )!
+    }
+}
+#endif
