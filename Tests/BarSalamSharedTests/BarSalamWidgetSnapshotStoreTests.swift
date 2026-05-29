@@ -33,6 +33,65 @@ struct BarSalamWidgetSnapshotStoreTests {
         #expect(store.loadOutcome() == .found(snapshot))
     }
 
+    @Test("Save writes readable sorted JSON")
+    func saveWritesReadableSortedJSON() throws {
+        let temporaryDirectory = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
+
+        let store = BarSalamWidgetSnapshotStore(containerURL: temporaryDirectory)
+        let snapshot = BarSalamWidgetSnapshot(
+            savedAt: Date(timeIntervalSinceReferenceDate: 900),
+            locationDisplayName: "Tokyo, JP",
+            sourceDisplayName: "Test Source",
+            isShowingCachedSchedule: true,
+            errorMessage: "Refresh failed"
+        )
+
+        try store.save(snapshot)
+
+        let json = try String(contentsOf: store.fileURL, encoding: .utf8)
+        let errorMessageRange = try #require(json.range(of: "\"errorMessage\""))
+        let cachedRange = try #require(json.range(of: "\"isShowingCachedSchedule\""))
+        let locationRange = try #require(json.range(of: "\"locationDisplayName\""))
+        let savedAtRange = try #require(json.range(of: "\"savedAt\""))
+        let schemaRange = try #require(json.range(of: "\"schemaVersion\""))
+        let sourceRange = try #require(json.range(of: "\"sourceDisplayName\""))
+
+        #expect(json.contains("\n  \""))
+        #expect(errorMessageRange.lowerBound < cachedRange.lowerBound)
+        #expect(cachedRange.lowerBound < locationRange.lowerBound)
+        #expect(locationRange.lowerBound < savedAtRange.lowerBound)
+        #expect(savedAtRange.lowerBound < schemaRange.lowerBound)
+        #expect(schemaRange.lowerBound < sourceRange.lowerBound)
+    }
+
+    @Test("Save atomically overwrites an existing snapshot")
+    func saveAtomicallyOverwritesExistingSnapshot() throws {
+        let temporaryDirectory = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
+
+        let store = BarSalamWidgetSnapshotStore(containerURL: temporaryDirectory)
+        let firstSnapshot = BarSalamWidgetSnapshot(
+            savedAt: Date(timeIntervalSinceReferenceDate: 1_000),
+            locationDisplayName: "Tokyo, JP",
+            sourceDisplayName: "First Source"
+        )
+        let secondSnapshot = BarSalamWidgetSnapshot(
+            savedAt: Date(timeIntervalSinceReferenceDate: 2_000),
+            locationDisplayName: "Jakarta, ID",
+            sourceDisplayName: "Second Source",
+            isShowingCachedSchedule: true
+        )
+
+        try store.save(firstSnapshot)
+        try store.save(secondSnapshot)
+
+        let rawData = try String(contentsOf: store.fileURL, encoding: .utf8)
+        #expect(store.load() == secondSnapshot)
+        #expect(rawData.contains("Second Source"))
+        #expect(!rawData.contains("First Source"))
+    }
+
     @Test("Missing file returns empty missing outcome")
     func missingFileReturnsEmptyMissingOutcome() throws {
         let temporaryDirectory = try makeTemporaryDirectory()

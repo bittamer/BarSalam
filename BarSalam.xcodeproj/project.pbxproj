@@ -53,6 +53,7 @@
 		320000000000000000000027 /* PrayerRefreshCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 220000000000000000000027 /* PrayerRefreshCoordinator.swift */; };
 		320000000000000000000028 /* WidgetReloadService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 220000000000000000000028 /* WidgetReloadService.swift */; };
 		320000000000000000000029 /* BarSalamURLRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 220000000000000000000029 /* BarSalamURLRoute.swift */; };
+		320000000000000000000030 /* AppWidgetSnapshotBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 220000000000000000000030 /* AppWidgetSnapshotBuilder.swift */; };
 		330000000000000000000001 /* BarSalamWidgetConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230000000000000000000001 /* BarSalamWidgetConstants.swift */; };
 		330000000000000000000002 /* BarSalamWidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230000000000000000000002 /* BarSalamWidgetSnapshot.swift */; };
 		330000000000000000000003 /* BarSalamWidgetSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230000000000000000000003 /* BarSalamWidgetSnapshotStore.swift */; };
@@ -151,6 +152,7 @@
 		220000000000000000000027 /* PrayerRefreshCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/PrayerTimes/PrayerRefreshCoordinator.swift; sourceTree = "<group>"; };
 		220000000000000000000028 /* WidgetReloadService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/WidgetReloadService.swift; sourceTree = "<group>"; };
 		220000000000000000000029 /* BarSalamURLRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/BarSalamURLRoute.swift; sourceTree = "<group>"; };
+		220000000000000000000030 /* AppWidgetSnapshotBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/AppWidgetSnapshotBuilder.swift; sourceTree = "<group>"; };
 		230000000000000000000001 /* BarSalamWidgetConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widget/BarSalamWidgetConstants.swift; sourceTree = "<group>"; };
 		230000000000000000000002 /* BarSalamWidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widget/BarSalamWidgetSnapshot.swift; sourceTree = "<group>"; };
 		230000000000000000000003 /* BarSalamWidgetSnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widget/BarSalamWidgetSnapshotStore.swift; sourceTree = "<group>"; };
@@ -275,6 +277,7 @@
 				220000000000000000000027 /* PrayerRefreshCoordinator.swift */,
 				220000000000000000000028 /* WidgetReloadService.swift */,
 				220000000000000000000029 /* BarSalamURLRoute.swift */,
+				220000000000000000000030 /* AppWidgetSnapshotBuilder.swift */,
 			);
 			path = BarSalam;
 			sourceTree = "<group>";
@@ -536,6 +539,7 @@
 				320000000000000000000027 /* PrayerRefreshCoordinator.swift in Sources */,
 				320000000000000000000028 /* WidgetReloadService.swift in Sources */,
 				320000000000000000000029 /* BarSalamURLRoute.swift in Sources */,
+				320000000000000000000030 /* AppWidgetSnapshotBuilder.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

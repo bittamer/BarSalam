@@ -41,6 +41,41 @@ struct BarSalamWidgetTimelineBuilderTests {
         #expect(timeline.reloadAfter > timeline.entries.last!.date)
     }
 
+    @Test("Entries match NextPrayerCalculator across prayer segments")
+    func entriesMatchNextPrayerCalculatorAcrossPrayerSegments() {
+        let currentSchedule = timelineSchedule(dayOffset: 0)
+        let tomorrowSchedule = timelineSchedule(dayOffset: 1)
+        let snapshot = timelineSnapshot(
+            currentSchedule: currentSchedule,
+            tomorrowSchedule: tomorrowSchedule
+        )
+        let segmentDates = [
+            timelineDate(hour: 5, minute: 0),
+            timelineDate(hour: 6, minute: 30),
+            timelineDate(hour: 12, minute: 30),
+            timelineDate(hour: 16, minute: 0),
+            timelineDate(hour: 18, minute: 30),
+            timelineDate(hour: 20, minute: 0)
+        ]
+
+        for now in segmentDates {
+            let expectedProgress = NextPrayerCalculator.progress(
+                now: now,
+                today: currentSchedule,
+                tomorrow: tomorrowSchedule
+            )
+            let entry = BarSalamWidgetTimelineBuilder.makeEntry(
+                from: snapshot,
+                at: now,
+                calendar: timelineCalendar
+            )
+
+            #expect(entry.nextPrayer == expectedProgress.nextPrayer)
+            #expect(entry.countdownReferenceDate == expectedProgress.nextPrayer?.date)
+            #expect(entry.didUseTomorrowSchedule == expectedProgress.didUseTomorrowSchedule)
+        }
+    }
+
     @Test("After Isha uses tomorrow schedule when available")
     func afterIshaUsesTomorrowScheduleWhenAvailable() {
         let currentSchedule = timelineSchedule(dayOffset: 0)

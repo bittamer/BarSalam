@@ -568,12 +568,14 @@ final class AppState: ObservableObject {
             return
         }
 
-        let snapshot = BarSalamWidgetSnapshotFactory.makeSnapshot(
+        let snapshot = AppWidgetSnapshotBuilder.makeSnapshot(
             savedAt: savedAt,
-            currentSchedule: currentSchedule,
-            tomorrowSchedule: tomorrowSchedule,
-            isShowingCachedSchedule: isShowingCachedSchedule,
-            errorMessage: errorMessage
+            source: AppWidgetSnapshotSource(
+                currentSchedule: currentSchedule,
+                tomorrowSchedule: tomorrowSchedule,
+                isShowingCachedSchedule: isShowingCachedSchedule,
+                errorMessage: errorMessage
+            )
         )
 
         do {

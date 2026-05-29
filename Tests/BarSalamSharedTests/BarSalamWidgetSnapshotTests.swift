@@ -49,6 +49,30 @@ struct BarSalamWidgetSnapshotTests {
         #expect(decoded == snapshot)
     }
 
+    @Test("Decoder tolerates payloads missing optional fields")
+    func decoderToleratesPayloadsMissingOptionalFields() throws {
+        let data = Data(
+            """
+            {
+              "schemaVersion": 1,
+              "savedAt": 0,
+              "locationDisplayName": "Unknown location",
+              "sourceDisplayName": "No source selected",
+              "isShowingCachedSchedule": false
+            }
+            """.utf8
+        )
+
+        let decoded = try JSONDecoder().decode(BarSalamWidgetSnapshot.self, from: data)
+
+        #expect(decoded.schemaVersion == 1)
+        #expect(decoded.savedAt == Date(timeIntervalSinceReferenceDate: 0))
+        #expect(decoded.currentSchedule == nil)
+        #expect(decoded.tomorrowSchedule == nil)
+        #expect(decoded.errorMessage == nil)
+        #expect(decoded.hasScheduleData == false)
+    }
+
     @Test("Current schedule is stale when it is not the same local day")
     func currentScheduleIsStaleWhenNotSameLocalDay() {
         let tokyoCalendar = calendar("Asia/Tokyo")
