@@ -42,7 +42,10 @@ let package = Package(
         ),
         .testTarget(
             name: "BarSalamSharedTests",
-            dependencies: ["BarSalamShared"]
+            dependencies: [
+                "BarSalamCore",
+                "BarSalamShared"
+            ]
         ),
         .testTarget(
             name: "BarSalamTests",
