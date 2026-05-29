@@ -66,6 +66,7 @@ struct BarSalamWidgetView: View {
             }
         }
         .containerBackground(.background, for: .widget)
+        .widgetURL(URL(string: "barsalam://open"))
     }
 }
 
