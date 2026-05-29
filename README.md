@@ -38,7 +38,7 @@ swift test
 scripts/verify.sh
 ```
 
-This runs `swift build`, `swift test`, packages `.build/BarSalam.app`, and checks key bundle metadata.
+This runs `swift build`, `swift test`, packages `.build/BarSalam.app` through Xcode, and checks app/widget bundle metadata plus signed app-group entitlements.
 
 ## Widget Signing
 
@@ -81,7 +81,7 @@ scripts/package_app.sh
 open .build/BarSalam.app
 ```
 
-The generated app bundle uses `Resources/Info.plist`, including `LSUIElement = true`, so it behaves as a menu-bar utility without a Dock icon.
+The generated app bundle is built from `BarSalam.xcodeproj` and includes `Contents/PlugIns/BarSalamWidgetExtension.appex`. It uses `Resources/Info.plist`, including `LSUIElement = true`, so it behaves as a menu-bar utility without a Dock icon.
 
 ## Project Structure
 
