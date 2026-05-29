@@ -96,6 +96,8 @@
 		100000000000000000000084 /* BAR_SALAM_PLAN.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = BAR_SALAM_PLAN.md; sourceTree = "<group>"; };
 		100000000000000000000085 /* QA_CHECKLIST.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = QA_CHECKLIST.md; sourceTree = "<group>"; };
 		100000000000000000000086 /* BAR_SALAM_WIDGET_IMPLEMENTATION_PLAN.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = BAR_SALAM_WIDGET_IMPLEMENTATION_PLAN.md; sourceTree = "<group>"; };
+		100000000000000000000087 /* BarSalam.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BarSalam.entitlements; sourceTree = "<group>"; };
+		100000000000000000000088 /* BarSalamWidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BarSalamWidgetExtension.entitlements; sourceTree = "<group>"; };
 		210000000000000000000001 /* LocationContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/LocationContext.swift; sourceTree = "<group>"; };
 		210000000000000000000002 /* NotificationPreference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/NotificationPreference.swift; sourceTree = "<group>"; };
 		210000000000000000000003 /* PrayerName.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/PrayerName.swift; sourceTree = "<group>"; };
@@ -215,6 +217,7 @@
 			isa = PBXGroup;
 			children = (
 				100000000000000000000080 /* Info.plist */,
+				100000000000000000000087 /* BarSalam.entitlements */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -297,6 +300,7 @@
 			children = (
 				240000000000000000000001 /* BarSalamWidget.swift */,
 				100000000000000000000081 /* Info.plist */,
+				100000000000000000000088 /* BarSalamWidgetExtension.entitlements */,
 			);
 			path = BarSalamWidget;
 			sourceTree = "<group>";
@@ -689,10 +693,12 @@
 		100000000000000000000039 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_ENTITLEMENTS = Resources/BarSalam.entitlements;
+				CODE_SIGNING_ALLOWED = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -710,10 +716,12 @@
 		100000000000000000000040 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_ENTITLEMENTS = Resources/BarSalam.entitlements;
+				CODE_SIGNING_ALLOWED = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -732,9 +740,11 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
-				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_ENTITLEMENTS = Sources/BarSalamWidget/BarSalamWidgetExtension.entitlements;
+				CODE_SIGNING_ALLOWED = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/BarSalamWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -755,9 +765,11 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
-				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_ENTITLEMENTS = Sources/BarSalamWidget/BarSalamWidgetExtension.entitlements;
+				CODE_SIGNING_ALLOWED = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/BarSalamWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (

@@ -40,6 +40,30 @@ scripts/verify.sh
 
 This runs `swift build`, `swift test`, packages `.build/BarSalam.app`, and checks key bundle metadata.
 
+## Widget Signing
+
+The Xcode app and widget targets use automatic signing with app group entitlements. Before building the widget from Xcode, register and enable this app group for both bundle identifiers in the selected Apple Developer team:
+
+```text
+group.com.hubbi.BarSalam
+```
+
+Bundle identifiers:
+
+- `com.hubbi.BarSalam`
+- `com.hubbi.BarSalam.WidgetExtension`
+
+The project does not commit a personal `DEVELOPMENT_TEAM` value. Set the team in Xcode, or pass it when building:
+
+```bash
+xcodebuild \
+  -project BarSalam.xcodeproj \
+  -scheme BarSalam \
+  -configuration Debug \
+  DEVELOPMENT_TEAM=YOURTEAMID \
+  build
+```
+
 ## Run During Development
 
 ```bash
