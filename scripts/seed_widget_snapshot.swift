@@ -16,6 +16,7 @@ private enum Mode: String, CaseIterable {
 private struct Arguments {
     var mode: Mode
     var containerURL: URL
+    var usesDefaultContainer: Bool
 }
 
 private struct WidgetSnapshot: Encodable {
@@ -53,7 +54,9 @@ private struct PrayerTime: Encodable {
     var date: Date
 }
 
-private let appGroupIdentifier = "group.com.hubbi.BarSalam"
+private let appGroupSuffix = "com.hubbi.BarSalam"
+private let widgetExtensionBundleIdentifier = "com.hubbi.BarSalam.WidgetExtension"
+private let widgetKind = "com.hubbi.BarSalam.nextPrayer"
 private let snapshotRelativePath = "Library/Application Support/BarSalam/WidgetSnapshot.json"
 
 // Top-level script code runs in order, so globals must be declared before the code that reads them.
@@ -96,6 +99,10 @@ do {
         try data.write(to: snapshotURL, options: [.atomic])
         print("Seeded \(arguments.mode.rawValue) widget snapshot: \(snapshotURL.path)")
     }
+
+    if arguments.usesDefaultContainer {
+        clearCachedWidgetTimelines()
+    }
 } catch {
     fputs("seed_widget_snapshot.swift: \(error.localizedDescription)\n", stderr)
     fputs(usage(), stderr)
@@ -129,13 +136,58 @@ private func parseArguments() throws -> Arguments {
         throw SeedError.missingMode
     }
 
-    let resolvedContainerPath = containerPath
-        ?? "\(FileManager.default.homeDirectoryForCurrentUser.path)/Library/Group Containers/\(appGroupIdentifier)"
+    let containerURL = try containerPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
+        ?? defaultContainerURL()
 
     return Arguments(
         mode: mode,
-        containerURL: URL(fileURLWithPath: resolvedContainerPath, isDirectory: true)
+        containerURL: containerURL,
+        usesDefaultContainer: containerPath == nil
     )
+}
+
+/// WidgetKit stores each widget's timeline on disk and keeps using it until its reload date,
+/// even after the widget is removed and added again. Removing the stored timelines makes the
+/// next request reach the widget extension, which then reads the seeded snapshot.
+private func clearCachedWidgetTimelines() {
+    let timelinesURL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Containers/\(widgetExtensionBundleIdentifier)", isDirectory: true)
+        .appendingPathComponent("Data/SystemData/com.apple.chrono/timelines/\(widgetKind)", isDirectory: true)
+    let timelineFiles = ((try? FileManager.default.contentsOfDirectory(
+        at: timelinesURL,
+        includingPropertiesForKeys: nil
+    )) ?? []).filter { $0.pathExtension == "chrono-timeline" }
+
+    var removedCount = 0
+    for fileURL in timelineFiles where (try? FileManager.default.removeItem(at: fileURL)) != nil {
+        removedCount += 1
+    }
+
+    print("Cleared \(removedCount) cached widget timeline(s). Remove the widget and add it again to load the seeded state.")
+}
+
+/// The app group is `<TeamID>.com.hubbi.BarSalam`, so the container folder depends on the
+/// signing team. Use the one container that exists for this user.
+private func defaultContainerURL() throws -> URL {
+    let groupContainersURL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Group Containers", isDirectory: true)
+    let suffix = ".\(appGroupSuffix)"
+    let candidates = ((try? FileManager.default.contentsOfDirectory(atPath: groupContainersURL.path)) ?? [])
+        .filter { name in
+            guard name.hasSuffix(suffix) else {
+                return false
+            }
+
+            let teamIdentifier = name.dropLast(suffix.count)
+            return teamIdentifier.count == 10 && teamIdentifier.allSatisfy { $0.isLetter || $0.isNumber }
+        }
+        .sorted()
+
+    guard candidates.count == 1, let name = candidates.first else {
+        throw SeedError.containerNotFound(candidates)
+    }
+
+    return groupContainersURL.appendingPathComponent(name, isDirectory: true)
 }
 
 private func usage() -> String {
@@ -143,8 +195,10 @@ private func usage() -> String {
     return """
     Usage: scripts/seed_widget_snapshot.swift <\(modes)> [--container PATH]
 
-    Writes BarSalam widget QA fixtures to the app-group snapshot path.
-    Set BAR_SALAM_WIDGET_CONTAINER or pass --container to write somewhere else.
+    Writes BarSalam widget QA fixtures to the app-group snapshot path under
+    ~/Library/Group Containers/<TeamID>.com.hubbi.BarSalam. Launch a signed build once
+    so that folder exists. Set BAR_SALAM_WIDGET_CONTAINER or pass --container to write
+    somewhere else.
 
     """
 }
@@ -277,9 +331,16 @@ private enum SeedError: LocalizedError {
     case missingMode
     case missingValue(String)
     case invalidArgument(String)
+    case containerNotFound([String])
 
     var errorDescription: String? {
         switch self {
+        case .containerNotFound(let candidates):
+            if candidates.isEmpty {
+                return "No BarSalam app-group container found. Launch a signed build once, or pass --container."
+            }
+
+            return "Several BarSalam app-group containers found (\(candidates.joined(separator: ", "))). Pass --container."
         case .missingMode:
             return "Missing fixture mode."
         case .missingValue(let option):

@@ -1,10 +1,13 @@
 import Foundation
 
 public enum BarSalamWidgetSnapshotStoreError: Error, Equatable, LocalizedError, Sendable {
+    case appGroupEntitlementMissing
     case appGroupContainerUnavailable(String)
 
     public var errorDescription: String? {
         switch self {
+        case .appGroupEntitlementMissing:
+            return "This build is not signed with the BarSalam app group entitlement."
         case .appGroupContainerUnavailable(let identifier):
             return "Unable to access app group container \(identifier)."
         }
@@ -39,9 +42,13 @@ public struct BarSalamWidgetSnapshotStore {
     }
 
     public init(
-        appGroupIdentifier: String = BarSalamWidgetConstants.appGroupIdentifier,
+        appGroupIdentifier: String? = BarSalamWidgetConstants.appGroupIdentifier,
         fileManager: FileManager = .default
     ) throws {
+        guard let appGroupIdentifier else {
+            throw BarSalamWidgetSnapshotStoreError.appGroupEntitlementMissing
+        }
+
         guard let containerURL = fileManager.containerURL(
             forSecurityApplicationGroupIdentifier: appGroupIdentifier
         ) else {
