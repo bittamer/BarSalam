@@ -26,13 +26,14 @@ final class PrayerRefreshCoordinator {
         manualLocation: LocationContext,
         sourceSelection: PrayerSourceSelection
     ) async throws -> PrayerRefreshResult {
-        let location = try await resolveLocation(
+        var location = try await resolveLocation(
             locationMode: locationMode,
             manualLocation: manualLocation
         )
-        let tomorrow = nextLocalDay(after: now, location: location)
 
         if sourceSelection == .mock {
+            let tomorrow = nextLocalDay(after: now, location: location)
+
             return PrayerRefreshResult(
                 currentSchedule: PrayerScheduleFixtures.mockToday(
                     now: now,
@@ -53,8 +54,25 @@ final class PrayerRefreshCoordinator {
             preferredProviderID: sourceSelection.providerID
         )
 
+        var currentSchedule = try await provider.schedule(for: now, location: location)
+
+        // The provider knows the location's actual time zone. A manual location only carries
+        // the Mac's time zone as a starting point, so adopt the provider's zone and request
+        // again when it puts `now` on a different calendar day than the one first requested.
+        let providerTimeZoneIdentifier = currentSchedule.location.timezoneIdentifier
+        if providerTimeZoneIdentifier != location.timezoneIdentifier,
+           TimeZone(identifier: providerTimeZoneIdentifier) != nil {
+            location.timezoneIdentifier = providerTimeZoneIdentifier
+
+            if !currentSchedule.scheduleCalendar.isDate(currentSchedule.date, inSameDayAs: now) {
+                currentSchedule = try await provider.schedule(for: now, location: location)
+            }
+        }
+
+        let tomorrow = nextLocalDay(after: now, location: location)
+
         return PrayerRefreshResult(
-            currentSchedule: try await provider.schedule(for: now, location: location),
+            currentSchedule: currentSchedule,
             tomorrowSchedule: try await provider.schedule(for: tomorrow, location: location),
             resolvedLocation: location
         )

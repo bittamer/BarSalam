@@ -668,7 +668,9 @@ final class AppState: ObservableObject {
             city: manualCity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Manual city" : manualCity,
             region: nil,
             countryCode: countryCode.isEmpty ? nil : countryCode,
-            timezoneIdentifier: Self.defaultManualTimeZoneIdentifier(countryCode: countryCode),
+            // Starting point only: the refresh coordinator replaces this with the time zone
+            // the prayer-time provider reports for the location.
+            timezoneIdentifier: TimeZone.current.identifier,
             isManual: true
         )
     }
@@ -756,21 +758,6 @@ final class AppState: ObservableObject {
         formatter.dateStyle = .medium
         formatter.timeStyle = .none
         return formatter
-    }
-
-    private static func defaultManualTimeZoneIdentifier(countryCode: String) -> String {
-        switch countryCode {
-        case "ID":
-            return "Asia/Jakarta"
-        case "JP":
-            return "Asia/Tokyo"
-        case "US":
-            return "America/New_York"
-        case "GB":
-            return "Europe/London"
-        default:
-            return TimeZone.current.identifier
-        }
     }
 }
 

@@ -198,12 +198,18 @@ public struct MyQuranIndonesiaProvider: PrayerTimeProvider {
     private static func timezoneIdentifier(for region: String, fallback: String) -> String {
         let normalized = normalizedCityName(region)
 
-        if ["BALI", "NUSA TENGGARA BARAT", "NUSA TENGGARA TIMUR", "SULAWESI", "KALIMANTAN SELATAN", "KALIMANTAN TIMUR", "KALIMANTAN UTARA"].contains(where: normalized.contains) {
+        if ["BALI", "NUSA TENGGARA BARAT", "NUSA TENGGARA TIMUR", "SULAWESI", "GORONTALO", "KALIMANTAN SELATAN", "KALIMANTAN TIMUR", "KALIMANTAN UTARA"].contains(where: normalized.contains) {
             return "Asia/Makassar"
         }
 
         if ["MALUKU", "PAPUA"].contains(where: normalized.contains) {
             return "Asia/Jayapura"
+        }
+
+        // Every other province is on Western Indonesia Time. The caller's time zone is only
+        // consulted when the response does not name a province.
+        if !normalized.isEmpty {
+            return "Asia/Jakarta"
         }
 
         let indonesiaTimeZones = Set(["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"])

@@ -89,6 +89,63 @@ struct PrayerRefreshCoordinatorTests {
         #expect(tokyoCalendar.isDate(tomorrowRequest, inSameDayAs: expectedTomorrow))
     }
 
+    @Test("Manual refresh adopts the provider time zone and requests the location's local day")
+    func manualRefreshAdoptsProviderTimeZone() async throws {
+        let provider = TimeZoneReportingProvider(reportedTimeZoneIdentifier: "America/Los_Angeles")
+        let manualLocation = LocationContext(
+            city: "Los Angeles",
+            countryCode: "US",
+            timezoneIdentifier: "Asia/Jakarta",
+            isManual: true
+        )
+        let coordinator = PrayerRefreshCoordinator(
+            providerRegistry: PrayerTimeProviderRegistry(providers: [provider], fallbackProviderID: provider.id),
+            locationProvider: StubLocationProvider(location: .mockJakarta)
+        )
+        // 02:00 on 24 April in Jakarta is still 12:00 on 23 April in Los Angeles.
+        let now = date(year: 2026, month: 4, day: 24, hour: 2, timeZoneIdentifier: "Asia/Jakarta")
+
+        let result = try await coordinator.refresh(
+            now: now,
+            locationMode: .manual,
+            manualLocation: manualLocation,
+            sourceSelection: .automatic
+        )
+
+        let losAngelesCalendar = calendar(timeZoneIdentifier: "America/Los_Angeles")
+        #expect(result.resolvedLocation.timezoneIdentifier == "America/Los_Angeles")
+        #expect(result.currentSchedule.location.timezoneIdentifier == "America/Los_Angeles")
+        #expect(result.currentSchedule.date == date(year: 2026, month: 4, day: 23, hour: 0, timeZoneIdentifier: "America/Los_Angeles"))
+        #expect(result.tomorrowSchedule?.date == date(year: 2026, month: 4, day: 24, hour: 0, timeZoneIdentifier: "America/Los_Angeles"))
+        #expect(losAngelesCalendar.isDate(result.currentSchedule.date, inSameDayAs: now))
+        #expect(provider.requestedDayTexts == ["2026-04-24", "2026-04-23", "2026-04-24"])
+    }
+
+    @Test("Refresh does not request again when the provider time zone keeps the same local day")
+    func refreshDoesNotRequestAgainWhenLocalDayMatches() async throws {
+        let provider = TimeZoneReportingProvider(reportedTimeZoneIdentifier: "Asia/Tokyo")
+        let manualLocation = LocationContext(
+            city: "Tokyo",
+            countryCode: "JP",
+            timezoneIdentifier: "Asia/Jakarta",
+            isManual: true
+        )
+        let coordinator = PrayerRefreshCoordinator(
+            providerRegistry: PrayerTimeProviderRegistry(providers: [provider], fallbackProviderID: provider.id),
+            locationProvider: StubLocationProvider(location: .mockJakarta)
+        )
+
+        let result = try await coordinator.refresh(
+            now: date(year: 2026, month: 4, day: 24, hour: 12, timeZoneIdentifier: "Asia/Jakarta"),
+            locationMode: .manual,
+            manualLocation: manualLocation,
+            sourceSelection: .automatic
+        )
+
+        #expect(result.resolvedLocation.timezoneIdentifier == "Asia/Tokyo")
+        #expect(provider.requestedDayTexts == ["2026-04-24", "2026-04-25"])
+    }
+
     @Test("Provider failure is surfaced")
     func providerFailureIsSurfaced() async {
         let coordinator = PrayerRefreshCoordinator(
@@ -185,6 +242,54 @@ private final class RecordingProvider: PrayerTimeProvider, @unchecked Sendable {
             now: date,
             location: location,
             sourceDisplayName: displayName
+        )
+    }
+}
+
+/// Mirrors the network providers: the requested day is derived from the caller's time zone,
+/// while the returned schedule is expressed in the time zone the provider knows for the place.
+private final class TimeZoneReportingProvider: PrayerTimeProvider, @unchecked Sendable {
+    let id = "time-zone-reporting"
+    let displayName = "Time zone reporting"
+    let supportedCountries: [String] = []
+    private let reportedTimeZoneIdentifier: String
+    private(set) var requestedDayTexts: [String] = []
+
+    init(reportedTimeZoneIdentifier: String) {
+        self.reportedTimeZoneIdentifier = reportedTimeZoneIdentifier
+    }
+
+    func schedule(for date: Date, location: LocationContext) async throws -> PrayerSchedule {
+        var requestCalendar = Calendar(identifier: .gregorian)
+        requestCalendar.timeZone = TimeZone(identifier: location.timezoneIdentifier)!
+        let requestedDay = requestCalendar.dateComponents([.year, .month, .day], from: date)
+        requestedDayTexts.append(
+            String(format: "%04d-%02d-%02d", requestedDay.year!, requestedDay.month!, requestedDay.day!)
+        )
+
+        var reportedCalendar = Calendar(identifier: .gregorian)
+        reportedCalendar.timeZone = TimeZone(identifier: reportedTimeZoneIdentifier)!
+        let startOfDay = reportedCalendar.date(
+            from: DateComponents(
+                timeZone: reportedCalendar.timeZone,
+                year: requestedDay.year,
+                month: requestedDay.month,
+                day: requestedDay.day
+            )
+        )!
+
+        var reportedLocation = location
+        reportedLocation.timezoneIdentifier = reportedTimeZoneIdentifier
+
+        return PrayerSchedule(
+            date: startOfDay,
+            location: reportedLocation,
+            sourceID: id,
+            sourceDisplayName: displayName,
+            fetchedAt: date,
+            prayers: [
+                PrayerTime(name: .dhuhr, date: reportedCalendar.date(bySettingHour: 12, minute: 0, second: 0, of: startOfDay)!)
+            ]
         )
     }
 }

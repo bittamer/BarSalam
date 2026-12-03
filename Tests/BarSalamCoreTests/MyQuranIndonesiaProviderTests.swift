@@ -60,6 +60,55 @@ struct MyQuranIndonesiaProviderTests {
         #expect(hourMinute(for: schedule.prayer(named: .fajr)?.date, timezoneIdentifier: "Asia/Jakarta") == "04:37")
     }
 
+    @Test("Western Indonesia schedule ignores another Indonesian fallback time zone")
+    func westernIndonesiaScheduleIgnoresOtherIndonesianFallbackTimeZone() throws {
+        let fallbackLocation = LocationContext(
+            city: "Jakarta",
+            region: nil,
+            countryCode: "ID",
+            timezoneIdentifier: "Asia/Makassar",
+            isManual: true
+        )
+
+        let schedule = try MyQuranIndonesiaProvider.parseSchedule(
+            Self.jakartaScheduleResponse,
+            requestedDate: date(year: 2026, month: 4, day: 24),
+            fallbackLocation: fallbackLocation,
+            matchedCityName: "KOTA JAKARTA"
+        )
+
+        #expect(schedule.location.timezoneIdentifier == "Asia/Jakarta")
+        #expect(hourMinute(for: schedule.prayer(named: .fajr)?.date, timezoneIdentifier: "Asia/Jakarta") == "04:37")
+    }
+
+    @Test("Province decides the Indonesian time zone", arguments: [
+        ("GORONTALO", "Asia/Makassar"),
+        ("SULAWESI SELATAN", "Asia/Makassar"),
+        ("BALI", "Asia/Makassar"),
+        ("KALIMANTAN TIMUR", "Asia/Makassar"),
+        ("KALIMANTAN BARAT", "Asia/Jakarta"),
+        ("KALIMANTAN TENGAH", "Asia/Jakarta"),
+        ("MALUKU UTARA", "Asia/Jayapura"),
+        ("PAPUA BARAT", "Asia/Jayapura")
+    ])
+    func provinceDecidesIndonesianTimeZone(province: String, expectedTimeZoneIdentifier: String) throws {
+        let response = Data(
+            String(decoding: Self.jakartaScheduleResponse, as: UTF8.self)
+                .replacingOccurrences(of: "DKI JAKARTA", with: province)
+                .utf8
+        )
+
+        let schedule = try MyQuranIndonesiaProvider.parseSchedule(
+            response,
+            requestedDate: date(year: 2026, month: 4, day: 24),
+            fallbackLocation: .mockJakarta,
+            matchedCityName: "KOTA TEST"
+        )
+
+        #expect(schedule.location.timezoneIdentifier == expectedTimeZoneIdentifier)
+        #expect(hourMinute(for: schedule.prayer(named: .fajr)?.date, timezoneIdentifier: expectedTimeZoneIdentifier) == "04:37")
+    }
+
     @Test("Schedule searches city and prefers city municipality match")
     func scheduleSearchesCityAndPrefersCityMunicipalityMatch() async throws {
         let loader = MyQuranMockLoader()
