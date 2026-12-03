@@ -41,7 +41,7 @@ public enum NextPrayerCalculator {
             )
         }
 
-        if let tomorrowPrayer = tomorrow?.orderedPrayers.first {
+        if let tomorrowPrayer = tomorrow?.orderedPrayers.first(where: { $0.date > now }) {
             return PrayerProgress(
                 previousPrayer: previousPrayer,
                 nextPrayer: tomorrowPrayer,

@@ -8,8 +8,9 @@ struct PrayerScheduleCacheSnapshot: Codable, Equatable {
     var sourceSelection: String
     var locationMode: String
 
-    func isStale(now: Date = Date(), calendar: Calendar = .current) -> Bool {
-        !calendar.isDate(currentSchedule.date, inSameDayAs: now)
+    func isStale(now: Date = Date(), calendar: Calendar? = nil) -> Bool {
+        let calendar = calendar ?? currentSchedule.scheduleCalendar
+        return !calendar.isDate(currentSchedule.date, inSameDayAs: now)
     }
 }
 

@@ -15,8 +15,9 @@ public enum BarSalamWidgetTimelineBuilder {
     public static func buildTimeline(
         from snapshot: BarSalamWidgetSnapshot,
         now: Date = Date(),
-        calendar: Calendar = .current
+        calendar: Calendar? = nil
     ) -> BarSalamWidgetTimeline {
+        let calendar = calendar ?? snapshot.scheduleCalendar
         let entryDates = timelineEntryDates(
             for: snapshot,
             now: now,
@@ -38,8 +39,9 @@ public enum BarSalamWidgetTimelineBuilder {
     public static func makeEntry(
         from snapshot: BarSalamWidgetSnapshot,
         at date: Date,
-        calendar: Calendar = .current
+        calendar: Calendar? = nil
     ) -> BarSalamWidgetEntry {
+        let calendar = calendar ?? snapshot.scheduleCalendar
         let usableToday = scheduleForDay(
             containing: date,
             in: snapshot,
@@ -74,7 +76,12 @@ public enum BarSalamWidgetTimelineBuilder {
             isStale: isStale,
             isExpired: isExpired,
             errorMessage: snapshot.errorMessage,
-            didUseTomorrowSchedule: progress.didUseTomorrowSchedule
+            didUseTomorrowSchedule: progress.didUseTomorrowSchedule,
+            timeZoneIdentifier: entryTimeZoneIdentifier(
+                usableToday: usableToday,
+                usableTomorrow: usableTomorrow,
+                snapshot: snapshot
+            )
         )
     }
 
@@ -175,5 +182,17 @@ public enum BarSalamWidgetTimelineBuilder {
                 lhs.date < rhs.date
             }
             .first
+    }
+
+    private static func entryTimeZoneIdentifier(
+        usableToday: PrayerSchedule?,
+        usableTomorrow: PrayerSchedule?,
+        snapshot: BarSalamWidgetSnapshot
+    ) -> String {
+        usableToday?.location.timezoneIdentifier
+            ?? usableTomorrow?.location.timezoneIdentifier
+            ?? snapshot.currentSchedule?.location.timezoneIdentifier
+            ?? snapshot.tomorrowSchedule?.location.timezoneIdentifier
+            ?? TimeZone.current.identifier
     }
 }

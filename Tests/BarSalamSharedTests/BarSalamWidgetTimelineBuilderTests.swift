@@ -186,6 +186,20 @@ struct BarSalamWidgetTimelineBuilderTests {
         #expect(entry.renderState == .error)
         #expect(entry.errorMessage == "Widget data unavailable")
     }
+
+    @Test("Entry carries schedule time zone")
+    func entryCarriesScheduleTimeZone() {
+        let currentSchedule = timelineSchedule(dayOffset: 0, timeZoneIdentifier: "Asia/Tokyo")
+        let snapshot = timelineSnapshot(currentSchedule: currentSchedule)
+        let now = timelineDate(hour: 4, minute: 30)
+
+        let entry = BarSalamWidgetTimelineBuilder.makeEntry(
+            from: snapshot,
+            at: now
+        )
+
+        #expect(entry.timeZoneIdentifier == "Asia/Tokyo")
+    }
 }
 
 private func timelineSnapshot(
@@ -202,46 +216,52 @@ private func timelineSnapshot(
     )
 }
 
-private func timelineSchedule(dayOffset: Int) -> PrayerSchedule {
-    let startOfDay = timelineCalendar.date(
+private func timelineSchedule(dayOffset: Int, timeZoneIdentifier: String = "Asia/Jakarta") -> PrayerSchedule {
+    let calendar = makeTimelineCalendar(timeZoneIdentifier)
+    let startOfDay = calendar.date(
         byAdding: .day,
         value: dayOffset,
-        to: timelineCalendar.startOfDay(for: timelineDate(hour: 12, minute: 0))
+        to: calendar.startOfDay(for: timelineDate(hour: 12, minute: 0, timeZoneIdentifier: timeZoneIdentifier))
     )!
 
     return PrayerSchedule(
         date: startOfDay,
-        location: .mockJakarta,
+        location: LocationContext(
+            city: timeZoneIdentifier == "Asia/Tokyo" ? "Tokyo" : "Jakarta",
+            countryCode: timeZoneIdentifier == "Asia/Tokyo" ? "JP" : "ID",
+            timezoneIdentifier: timeZoneIdentifier,
+            isManual: true
+        ),
         sourceID: "test",
         sourceDisplayName: "Test",
         fetchedAt: startOfDay,
         prayers: PrayerName.allCases.map { name in
-            PrayerTime(name: name, date: timelinePrayerDate(for: name, startOfDay: startOfDay))
+            PrayerTime(name: name, date: timelinePrayerDate(for: name, startOfDay: startOfDay, calendar: calendar))
         }
     )
 }
 
-private func timelinePrayerDate(for prayer: PrayerName, startOfDay: Date) -> Date {
+private func timelinePrayerDate(for prayer: PrayerName, startOfDay: Date, calendar: Calendar = timelineCalendar) -> Date {
     switch prayer {
     case .fajr:
-        return timelineCalendar.date(bySettingHour: 4, minute: 45, second: 0, of: startOfDay)!
+        return calendar.date(bySettingHour: 4, minute: 45, second: 0, of: startOfDay)!
     case .sunrise:
-        return timelineCalendar.date(bySettingHour: 5, minute: 58, second: 0, of: startOfDay)!
+        return calendar.date(bySettingHour: 5, minute: 58, second: 0, of: startOfDay)!
     case .dhuhr:
-        return timelineCalendar.date(bySettingHour: 12, minute: 2, second: 0, of: startOfDay)!
+        return calendar.date(bySettingHour: 12, minute: 2, second: 0, of: startOfDay)!
     case .asr:
-        return timelineCalendar.date(bySettingHour: 15, minute: 18, second: 0, of: startOfDay)!
+        return calendar.date(bySettingHour: 15, minute: 18, second: 0, of: startOfDay)!
     case .maghrib:
-        return timelineCalendar.date(bySettingHour: 17, minute: 58, second: 0, of: startOfDay)!
+        return calendar.date(bySettingHour: 17, minute: 58, second: 0, of: startOfDay)!
     case .isha:
-        return timelineCalendar.date(bySettingHour: 19, minute: 8, second: 0, of: startOfDay)!
+        return calendar.date(bySettingHour: 19, minute: 8, second: 0, of: startOfDay)!
     }
 }
 
-private func timelineDate(hour: Int, minute: Int) -> Date {
-    timelineCalendar.date(
+private func timelineDate(hour: Int, minute: Int, timeZoneIdentifier: String = "Asia/Jakarta") -> Date {
+    makeTimelineCalendar(timeZoneIdentifier).date(
         from: DateComponents(
-            timeZone: timelineCalendar.timeZone,
+            timeZone: makeTimelineCalendar(timeZoneIdentifier).timeZone,
             year: 2026,
             month: 4,
             day: 24,
@@ -252,7 +272,11 @@ private func timelineDate(hour: Int, minute: Int) -> Date {
 }
 
 private var timelineCalendar: Calendar {
+    makeTimelineCalendar("Asia/Jakarta")
+}
+
+private func makeTimelineCalendar(_ timeZoneIdentifier: String) -> Calendar {
     var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: "Asia/Jakarta")!
+    calendar.timeZone = TimeZone(identifier: timeZoneIdentifier)!
     return calendar
 }

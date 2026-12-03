@@ -116,6 +116,19 @@ struct BarSalamWidgetSnapshotTests {
         #expect(snapshot.isStale(now: now, calendar: calendar("UTC")))
         #expect(snapshot.isStale(now: now, calendar: calendar("Asia/Tokyo")) == false)
     }
+
+    @Test("Default staleness uses schedule time zone")
+    func defaultStalenessUsesScheduleTimeZone() {
+        let scheduleDate = date(year: 2026, month: 5, day: 29, hour: 23, timeZoneIdentifier: "UTC")
+        let now = date(year: 2026, month: 5, day: 30, hour: 0, timeZoneIdentifier: "UTC")
+        let snapshot = BarSalamWidgetSnapshot(
+            savedAt: scheduleDate,
+            currentSchedule: schedule(date: scheduleDate, city: "Tokyo", timeZoneIdentifier: "Asia/Tokyo")
+        )
+
+        #expect(snapshot.isStale(now: now) == false)
+        #expect(snapshot.isExpired(now: now) == false)
+    }
 }
 
 private func schedule(

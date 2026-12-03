@@ -30,7 +30,7 @@ final class PrayerRefreshCoordinator {
             locationMode: locationMode,
             manualLocation: manualLocation
         )
-        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now
+        let tomorrow = nextLocalDay(after: now, location: location)
 
         if sourceSelection == .mock {
             return PrayerRefreshResult(
@@ -85,5 +85,16 @@ final class PrayerRefreshCoordinator {
         case .mock:
             return "Mock schedule"
         }
+    }
+
+    private func nextLocalDay(after date: Date, location: LocationContext) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: location.timezoneIdentifier) ?? .current
+
+        return calendar.date(
+            byAdding: .day,
+            value: 1,
+            to: calendar.startOfDay(for: date)
+        ) ?? date.addingTimeInterval(24 * 60 * 60)
     }
 }

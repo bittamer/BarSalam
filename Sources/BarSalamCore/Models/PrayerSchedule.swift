@@ -30,6 +30,16 @@ public struct PrayerSchedule: Codable, Equatable, Sendable {
         }
     }
 
+    public var scheduleTimeZone: TimeZone {
+        TimeZone(identifier: location.timezoneIdentifier) ?? .current
+    }
+
+    public var scheduleCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = scheduleTimeZone
+        return calendar
+    }
+
     public func prayer(named name: PrayerName) -> PrayerTime? {
         prayers.first { $0.name == name }
     }

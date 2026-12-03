@@ -92,8 +92,8 @@ struct MenuBarPopoverView: View {
             Spacer()
 
             VStack(alignment: .trailing, spacing: 4) {
-                if let nextPrayer = appState.nextPrayer {
-                    Text(nextPrayer.date, style: .time)
+                if appState.nextPrayer != nil {
+                    Text(appState.nextPrayerTimeText ?? "--:--")
                         .font(.system(size: 27, weight: .semibold, design: .rounded).monospacedDigit())
                     Text(appState.countdownText)
                         .font(.subheadline)

@@ -39,6 +39,27 @@ struct MyQuranIndonesiaProviderTests {
         #expect(hourMinute(for: schedule.prayer(named: .maghrib)?.date, timezoneIdentifier: "Asia/Jakarta") == "17:52")
     }
 
+    @Test("Western Indonesia schedule ignores unrelated fallback time zone")
+    func westernIndonesiaScheduleIgnoresUnrelatedFallbackTimeZone() throws {
+        let fallbackLocation = LocationContext(
+            city: "Jakarta",
+            region: nil,
+            countryCode: "ID",
+            timezoneIdentifier: "Asia/Tokyo",
+            isManual: true
+        )
+
+        let schedule = try MyQuranIndonesiaProvider.parseSchedule(
+            Self.jakartaScheduleResponse,
+            requestedDate: date(year: 2026, month: 4, day: 24),
+            fallbackLocation: fallbackLocation,
+            matchedCityName: "KOTA JAKARTA"
+        )
+
+        #expect(schedule.location.timezoneIdentifier == "Asia/Jakarta")
+        #expect(hourMinute(for: schedule.prayer(named: .fajr)?.date, timezoneIdentifier: "Asia/Jakarta") == "04:37")
+    }
+
     @Test("Schedule searches city and prefers city municipality match")
     func scheduleSearchesCityAndPrefersCityMunicipalityMatch() async throws {
         let loader = MyQuranMockLoader()

@@ -159,7 +159,7 @@ private struct NextPrayerBlock: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 if let date = entry.nextPrayer?.date {
-                    Text(date, style: .time)
+                    Text(entry.timeText(for: date))
                         .font(compact ? .title3.weight(.medium).monospacedDigit() : .title2.weight(.medium).monospacedDigit())
                         .lineLimit(1)
                         .minimumScaleFactor(0.76)
@@ -196,7 +196,8 @@ private struct PrayerListView: View {
             ForEach(entry.orderedPrayers) { prayer in
                 PrayerRow(
                     prayer: prayer,
-                    isNext: prayer.name == entry.nextPrayer?.name && !entry.didUseTomorrowSchedule
+                    isNext: prayer.name == entry.nextPrayer?.name && !entry.didUseTomorrowSchedule,
+                    timeZoneIdentifier: entry.timeZoneIdentifier
                 )
             }
         }
@@ -207,6 +208,7 @@ private struct PrayerListView: View {
 private struct PrayerRow: View {
     let prayer: PrayerTime
     var isNext: Bool
+    var timeZoneIdentifier: String
 
     var body: some View {
         HStack(spacing: 7) {
@@ -221,7 +223,7 @@ private struct PrayerRow: View {
 
             Spacer(minLength: 6)
 
-            Text(prayer.date, style: .time)
+            Text(Self.timeText(for: prayer.date, timeZoneIdentifier: timeZoneIdentifier))
                 .font(.caption.monospacedDigit().weight(isNext ? .semibold : .regular))
                 .foregroundStyle(isNext ? Color.primary : Color.secondary)
                 .lineLimit(1)
@@ -234,6 +236,15 @@ private struct PrayerRow: View {
                     .fill(Color.accentColor.opacity(0.12))
             }
         }
+    }
+
+    private static func timeText(for date: Date, timeZoneIdentifier: String) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: timeZoneIdentifier) ?? .current
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: date)
     }
 }
 
@@ -317,6 +328,15 @@ struct BarSalamWidgetBundle: WidgetBundle {
 }
 
 private extension BarSalamWidgetEntry {
+    func timeText(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: timeZoneIdentifier) ?? .current
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: date)
+    }
+
     var shouldShowStateOnly: Bool {
         switch renderState {
         case .placeholder, .empty, .error:

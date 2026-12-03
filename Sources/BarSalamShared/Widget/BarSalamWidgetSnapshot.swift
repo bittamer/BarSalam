@@ -47,22 +47,32 @@ public struct BarSalamWidgetSnapshot: Codable, Equatable, Sendable {
         currentSchedule != nil || tomorrowSchedule != nil
     }
 
+    public var scheduleCalendar: Calendar {
+        if let schedule = currentSchedule ?? tomorrowSchedule {
+            return schedule.scheduleCalendar
+        }
+
+        return .current
+    }
+
     public func isStale(
         now: Date = Date(),
-        calendar: Calendar = .current
+        calendar: Calendar? = nil
     ) -> Bool {
         guard let currentSchedule else {
             return false
         }
 
+        let calendar = calendar ?? currentSchedule.scheduleCalendar
         return !calendar.isDate(currentSchedule.date, inSameDayAs: now)
     }
 
     public func hasUsableSchedule(
         now: Date = Date(),
-        calendar: Calendar = .current
+        calendar: Calendar? = nil
     ) -> Bool {
-        [currentSchedule, tomorrowSchedule]
+        let calendar = calendar ?? scheduleCalendar
+        return [currentSchedule, tomorrowSchedule]
             .compactMap { $0 }
             .contains { schedule in
                 calendar.isDate(schedule.date, inSameDayAs: now)
@@ -71,7 +81,7 @@ public struct BarSalamWidgetSnapshot: Codable, Equatable, Sendable {
 
     public func isExpired(
         now: Date = Date(),
-        calendar: Calendar = .current
+        calendar: Calendar? = nil
     ) -> Bool {
         !hasUsableSchedule(now: now, calendar: calendar)
     }

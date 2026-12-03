@@ -74,6 +74,22 @@ struct NextPrayerCalculatorTests {
         #expect(progress.hasUpcomingPrayer == false)
     }
 
+    @Test("Stale tomorrow schedule does not become next prayer")
+    func staleTomorrowScheduleDoesNotBecomeNextPrayer() {
+        let yesterday = makeSchedule(dayOffset: -1)
+        let today = makeSchedule(dayOffset: 0)
+        let now = date(hour: 20, minute: 0)
+
+        let progress = NextPrayerCalculator.progress(
+            now: now,
+            today: yesterday,
+            tomorrow: today
+        )
+
+        #expect(progress.nextPrayer == nil)
+        #expect(progress.countdown == nil)
+    }
+
     @Test("Default notification preferences exclude sunrise")
     func defaultNotificationPreferencesExcludeSunrise() {
         let sunrise = NotificationPreference.defaults.first { $0.prayerName == .sunrise }

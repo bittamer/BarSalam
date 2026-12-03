@@ -25,9 +25,15 @@ struct SettingsView: View {
 
                 TextField("City", text: $appState.manualCity)
                     .disabled(appState.locationMode == .automatic)
+                    .onSubmit {
+                        appState.refreshLocation()
+                    }
 
                 TextField("Country code", text: $appState.manualCountryCode)
                     .disabled(appState.locationMode == .automatic)
+                    .onSubmit {
+                        appState.refreshLocation()
+                    }
 
                 LabeledContent("Permission", value: appState.locationPermissionSummary)
                 LabeledContent("Current", value: appState.locationSummary)

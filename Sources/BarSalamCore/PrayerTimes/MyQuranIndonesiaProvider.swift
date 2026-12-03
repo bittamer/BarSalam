@@ -206,7 +206,8 @@ public struct MyQuranIndonesiaProvider: PrayerTimeProvider {
             return "Asia/Jayapura"
         }
 
-        if TimeZone(identifier: fallback) != nil, fallback.hasPrefix("Asia/") {
+        let indonesiaTimeZones = Set(["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"])
+        if TimeZone(identifier: fallback) != nil, indonesiaTimeZones.contains(fallback) {
             return fallback
         }
 

@@ -16,6 +16,7 @@ final class AppState: ObservableObject {
     private var lifecycleObserver: AppLifecycleObserver?
     private var lastResolvedAutomaticLocation: LocationContext?
     private var menuBarRefreshTimer: Timer?
+    private var scheduleRefreshGeneration = 0
     let menuBarNeedsUpdate = PassthroughSubject<Void, Never>()
 
     @Published var displayMode: MenuBarDisplayMode = .nextPrayer {
@@ -36,14 +37,12 @@ final class AppState: ObservableObject {
     @Published var manualCity = "Jakarta" {
         didSet {
             settingsStore.saveManualCity(manualCity)
-            reloadForScheduleSettingChange()
         }
     }
 
     @Published var manualCountryCode = "ID" {
         didSet {
             settingsStore.saveManualCountryCode(manualCountryCode)
-            reloadForScheduleSettingChange()
         }
     }
 
@@ -198,21 +197,22 @@ final class AppState: ObservableObject {
     func progress(at now: Date) -> PrayerProgress {
         NextPrayerCalculator.progress(
             now: now,
-            today: currentSchedule,
-            tomorrow: tomorrowSchedule
+            today: scheduleForDay(containing: now) ?? currentSchedule,
+            tomorrow: scheduleAfter(now)
         )
     }
 
     var todaysPrayerTimes: [PrayerTimeDisplay] {
-        guard let currentSchedule else {
+        guard let currentSchedule = scheduleForDay(containing: Date()) ?? currentSchedule else {
             return []
         }
 
         let progress = progress
+        let formatter = Self.timeFormatter(timeZoneIdentifier: currentSchedule.location.timezoneIdentifier)
         return currentSchedule.orderedPrayers.map { prayer in
             PrayerTimeDisplay(
                 name: prayer.name.displayName,
-                time: Self.timeFormatter.string(from: prayer.date),
+                time: formatter.string(from: prayer.date),
                 isNext: progress.nextPrayer?.name == prayer.name && !progress.didUseTomorrowSchedule
             )
         }
@@ -220,6 +220,18 @@ final class AppState: ObservableObject {
 
     var nextPrayer: PrayerTime? {
         progress.nextPrayer
+    }
+
+    var nextPrayerTimeText: String? {
+        let progress = progress
+        guard let nextPrayer = progress.nextPrayer else {
+            return nil
+        }
+
+        return timeText(
+            for: nextPrayer.date,
+            schedule: schedule(for: progress)
+        )
     }
 
     var menuBarTitle: String {
@@ -243,11 +255,12 @@ final class AppState: ObservableObject {
                 return "Needs attention"
             }
 
-            guard let nextPrayer = progress(at: now).nextPrayer else {
+            let progress = progress(at: now)
+            guard let nextPrayer = progress.nextPrayer else {
                 return "BarSalam"
             }
 
-            return "\(nextPrayer.name.displayName) \(Self.timeFormatter.string(from: nextPrayer.date))"
+            return "\(nextPrayer.name.displayName) \(timeText(for: nextPrayer.date, schedule: schedule(for: progress)))"
         case .countdown:
             if isLoading {
                 return "Updating"
@@ -257,7 +270,8 @@ final class AppState: ObservableObject {
                 return "Needs attention"
             }
 
-            guard let nextPrayer = progress(at: now).nextPrayer else {
+            let progress = progress(at: now)
+            guard let nextPrayer = progress.nextPrayer else {
                 return "BarSalam"
             }
 
@@ -278,11 +292,12 @@ final class AppState: ObservableObject {
                 return "☾ !"
             }
 
-            guard let nextPrayer = progress(at: now).nextPrayer else {
+            let progress = progress(at: now)
+            guard let nextPrayer = progress.nextPrayer else {
                 return "☾ --:--"
             }
 
-            return "☾ \(nextPrayer.name.shortDisplayName) \(Self.timeFormatter.string(from: nextPrayer.date))"
+            return "☾ \(nextPrayer.name.shortDisplayName) \(timeText(for: nextPrayer.date, schedule: schedule(for: progress)))"
         case .countdown:
             if isLoading {
                 return "☾ …"
@@ -337,15 +352,11 @@ final class AppState: ObservableObject {
     }
 
     func refresh() {
-        Task {
-            await refreshSchedule()
-        }
+        scheduleRefresh()
     }
 
     func refreshLocation() {
-        Task {
-            await refreshSchedule()
-        }
+        scheduleRefresh()
     }
 
     func refreshNotificationStatus() async {
@@ -405,6 +416,7 @@ final class AppState: ObservableObject {
     }
 
     private func refreshSchedule() async {
+        let refreshGeneration = beginScheduleRefresh()
         isLoading = true
         errorMessage = nil
 
@@ -414,6 +426,10 @@ final class AppState: ObservableObject {
                 manualLocation: manualLocationContext(),
                 sourceSelection: sourceSelection
             )
+
+            guard shouldApplyScheduleRefresh(refreshGeneration) else {
+                return
+            }
 
             currentSchedule = result.currentSchedule
             tomorrowSchedule = result.tomorrowSchedule
@@ -439,6 +455,10 @@ final class AppState: ObservableObject {
             publishWidgetSnapshot()
             await rescheduleNotifications()
         } catch {
+            guard shouldApplyScheduleRefresh(refreshGeneration) else {
+                return
+            }
+
             isLoading = false
             errorMessage = error.localizedDescription
 
@@ -516,7 +536,8 @@ final class AppState: ObservableObject {
 
     private func cacheMessage(for snapshot: PrayerScheduleCacheSnapshot) -> String {
         if snapshot.isStale() {
-            return "Showing cached data from \(Self.dateFormatter.string(from: snapshot.currentSchedule.date))."
+            let formatter = Self.dateFormatter(timeZoneIdentifier: snapshot.currentSchedule.location.timezoneIdentifier)
+            return "Showing cached data from \(formatter.string(from: snapshot.currentSchedule.date))."
         }
 
         return "Showing cached data."
@@ -536,7 +557,7 @@ final class AppState: ObservableObject {
             sourceDisplayName: sourceDisplayName
         )
         tomorrowSchedule = PrayerScheduleFixtures.mockToday(
-            now: Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now,
+            now: nextLocalDay(after: now, location: location),
             location: location,
             sourceDisplayName: sourceDisplayName
         )
@@ -587,9 +608,22 @@ final class AppState: ObservableObject {
     }
 
     private func reloadForScheduleSettingChange() {
+        scheduleRefresh()
+    }
+
+    private func scheduleRefresh() {
         Task {
             await refreshSchedule()
         }
+    }
+
+    private func beginScheduleRefresh() -> Int {
+        scheduleRefreshGeneration += 1
+        return scheduleRefreshGeneration
+    }
+
+    private func shouldApplyScheduleRefresh(_ generation: Int) -> Bool {
+        generation == scheduleRefreshGeneration && !Task.isCancelled
     }
 
     private func updateNotificationPreference(
@@ -624,15 +658,79 @@ final class AppState: ObservableObject {
     }
 
     private func manualLocationContext() -> LocationContext {
-        LocationContext(
+        let countryCode = manualCountryCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+
+        return LocationContext(
             latitude: nil,
             longitude: nil,
             city: manualCity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Manual city" : manualCity,
             region: nil,
-            countryCode: manualCountryCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : manualCountryCode.uppercased(),
-            timezoneIdentifier: TimeZone.current.identifier,
+            countryCode: countryCode.isEmpty ? nil : countryCode,
+            timezoneIdentifier: Self.defaultManualTimeZoneIdentifier(countryCode: countryCode),
             isManual: true
         )
+    }
+
+    private func schedule(for progress: PrayerProgress) -> PrayerSchedule? {
+        guard let nextPrayer = progress.nextPrayer else {
+            return currentSchedule ?? tomorrowSchedule
+        }
+
+        if let matchingSchedule = [currentSchedule, tomorrowSchedule]
+            .compactMap({ $0 })
+            .first(where: { schedule in
+                schedule.orderedPrayers.contains(nextPrayer)
+            })
+        {
+            return matchingSchedule
+        }
+
+        if progress.didUseTomorrowSchedule {
+            return tomorrowSchedule ?? currentSchedule
+        }
+
+        return currentSchedule ?? tomorrowSchedule
+    }
+
+    private func scheduleForDay(containing date: Date) -> PrayerSchedule? {
+        [currentSchedule, tomorrowSchedule]
+            .compactMap { $0 }
+            .first { schedule in
+                schedule.scheduleCalendar.isDate(schedule.date, inSameDayAs: date)
+            }
+    }
+
+    private func scheduleAfter(_ date: Date) -> PrayerSchedule? {
+        [currentSchedule, tomorrowSchedule]
+            .compactMap { $0 }
+            .filter { schedule in
+                let calendar = schedule.scheduleCalendar
+                return calendar.startOfDay(for: schedule.date) > calendar.startOfDay(for: date)
+            }
+            .sorted { lhs, rhs in
+                lhs.date < rhs.date
+            }
+            .first
+    }
+
+    private func timeText(for date: Date, schedule: PrayerSchedule?) -> String {
+        let timeZoneIdentifier = schedule?.location.timezoneIdentifier
+            ?? currentSchedule?.location.timezoneIdentifier
+            ?? tomorrowSchedule?.location.timezoneIdentifier
+            ?? TimeZone.current.identifier
+
+        return Self.timeFormatter(timeZoneIdentifier: timeZoneIdentifier).string(from: date)
+    }
+
+    private func nextLocalDay(after date: Date, location: LocationContext) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: location.timezoneIdentifier) ?? .current
+
+        return calendar.date(
+            byAdding: .day,
+            value: 1,
+            to: calendar.startOfDay(for: date)
+        ) ?? date.addingTimeInterval(24 * 60 * 60)
     }
 
     private func mockSourceDisplayName() -> String {
@@ -650,18 +748,38 @@ final class AppState: ObservableObject {
         }
     }
 
-    private static let timeFormatter: DateFormatter = {
+    private static func timeFormatter(timeZoneIdentifier: String) -> DateFormatter {
         let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: timeZoneIdentifier) ?? .current
         formatter.dateFormat = "HH:mm"
         return formatter
-    }()
+    }
 
-    private static let dateFormatter: DateFormatter = {
+    private static func dateFormatter(timeZoneIdentifier: String) -> DateFormatter {
         let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = TimeZone(identifier: timeZoneIdentifier) ?? .current
         formatter.dateStyle = .medium
         formatter.timeStyle = .none
         return formatter
-    }()
+    }
+
+    private static func defaultManualTimeZoneIdentifier(countryCode: String) -> String {
+        switch countryCode {
+        case "ID":
+            return "Asia/Jakarta"
+        case "JP":
+            return "Asia/Tokyo"
+        case "US":
+            return "America/New_York"
+        case "GB":
+            return "Europe/London"
+        default:
+            return TimeZone.current.identifier
+        }
+    }
 }
 
 private extension PrayerName {

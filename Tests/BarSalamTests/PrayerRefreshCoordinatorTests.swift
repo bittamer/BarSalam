@@ -58,6 +58,37 @@ struct PrayerRefreshCoordinatorTests {
         #expect(result.currentSchedule.location.city == "Singapore")
     }
 
+    @Test("Tomorrow refresh uses resolved location time zone")
+    func tomorrowRefreshUsesResolvedLocationTimeZone() async throws {
+        let provider = RecordingProvider()
+        let tokyoLocation = LocationContext(
+            latitude: 35.6762,
+            longitude: 139.6503,
+            city: "Tokyo",
+            countryCode: "JP",
+            timezoneIdentifier: "Asia/Tokyo",
+            isManual: true
+        )
+        let coordinator = PrayerRefreshCoordinator(
+            providerRegistry: PrayerTimeProviderRegistry(providers: [provider]),
+            locationProvider: StubLocationProvider(location: tokyoLocation)
+        )
+        let now = date(year: 2026, month: 4, day: 24, hour: 16, timeZoneIdentifier: "UTC")
+
+        _ = try await coordinator.refresh(
+            now: now,
+            locationMode: .manual,
+            manualLocation: tokyoLocation,
+            sourceSelection: .automatic
+        )
+
+        let tomorrowRequest = try #require(provider.requestedDates.dropFirst().first)
+        let tokyoCalendar = calendar(timeZoneIdentifier: "Asia/Tokyo")
+        let expectedTomorrow = date(year: 2026, month: 4, day: 26, hour: 0, timeZoneIdentifier: "Asia/Tokyo")
+
+        #expect(tokyoCalendar.isDate(tomorrowRequest, inSameDayAs: expectedTomorrow))
+    }
+
     @Test("Provider failure is surfaced")
     func providerFailureIsSurfaced() async {
         let coordinator = PrayerRefreshCoordinator(
@@ -79,8 +110,17 @@ struct PrayerRefreshCoordinatorTests {
     }
 
     private func date(year: Int, month: Int, day: Int, hour: Int) -> Date {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Asia/Jakarta")!
+        date(year: year, month: month, day: day, hour: hour, timeZoneIdentifier: "Asia/Jakarta")
+    }
+
+    private func date(
+        year: Int,
+        month: Int,
+        day: Int,
+        hour: Int,
+        timeZoneIdentifier: String
+    ) -> Date {
+        let calendar = calendar(timeZoneIdentifier: timeZoneIdentifier)
         return calendar.date(
             from: DateComponents(
                 timeZone: calendar.timeZone,
@@ -90,6 +130,12 @@ struct PrayerRefreshCoordinatorTests {
                 hour: hour
             )
         )!
+    }
+
+    private func calendar(timeZoneIdentifier: String) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: timeZoneIdentifier)!
+        return calendar
     }
 }
 
@@ -120,6 +166,22 @@ private struct StubProvider: PrayerTimeProvider {
 
     func schedule(for date: Date, location: LocationContext) async throws -> PrayerSchedule {
         PrayerScheduleFixtures.mockToday(
+            now: date,
+            location: location,
+            sourceDisplayName: displayName
+        )
+    }
+}
+
+private final class RecordingProvider: PrayerTimeProvider, @unchecked Sendable {
+    var id = "recording"
+    var displayName = "Recording"
+    var supportedCountries: [String] = []
+    var requestedDates: [Date] = []
+
+    func schedule(for date: Date, location: LocationContext) async throws -> PrayerSchedule {
+        requestedDates.append(date)
+        return PrayerScheduleFixtures.mockToday(
             now: date,
             location: location,
             sourceDisplayName: displayName

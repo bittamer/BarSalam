@@ -22,6 +22,7 @@ public struct BarSalamWidgetEntry: Codable, Equatable, Sendable {
     public var isExpired: Bool
     public var errorMessage: String?
     public var didUseTomorrowSchedule: Bool
+    public var timeZoneIdentifier: String
 
     public init(
         date: Date,
@@ -35,7 +36,8 @@ public struct BarSalamWidgetEntry: Codable, Equatable, Sendable {
         isStale: Bool = false,
         isExpired: Bool = false,
         errorMessage: String? = nil,
-        didUseTomorrowSchedule: Bool = false
+        didUseTomorrowSchedule: Bool = false,
+        timeZoneIdentifier: String = TimeZone.current.identifier
     ) {
         self.date = date
         self.renderState = renderState
@@ -49,6 +51,7 @@ public struct BarSalamWidgetEntry: Codable, Equatable, Sendable {
         self.isExpired = isExpired
         self.errorMessage = errorMessage
         self.didUseTomorrowSchedule = didUseTomorrowSchedule
+        self.timeZoneIdentifier = timeZoneIdentifier
     }
 
     public static func placeholder(date: Date = Date()) -> BarSalamWidgetEntry {
