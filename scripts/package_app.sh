@@ -28,7 +28,7 @@ fi
 
 if ! command -v xcodebuild >/dev/null 2>&1; then
     echo "xcodebuild is required to package BarSalam with its widget extension." >&2
-    echo "Install Xcode 26.5, then run:" >&2
+    echo "Install Xcode, then run:" >&2
     echo "  sudo xcodebuild -license accept" >&2
     echo "  sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer" >&2
     exit 1

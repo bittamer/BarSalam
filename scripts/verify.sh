@@ -107,7 +107,7 @@ assert_entitlement_app_sandbox() {
 
 swift build
 swift test
-if ! scripts/package_app.sh >/tmp/barsalam-package.log; then
+if ! scripts/package_app.sh "$@" >/tmp/barsalam-package.log; then
     cat /tmp/barsalam-package.log >&2
     fail "Xcode package build failed"
 fi
