@@ -7,7 +7,8 @@ public enum PrayerNotificationScheduleGenerator {
         now: Date = Date(),
         schedules: [PrayerSchedule],
         preferences: [NotificationPreference],
-        notificationsEnabled: Bool
+        notificationsEnabled: Bool,
+        locale: Locale = .autoupdatingCurrent
     ) -> [PrayerNotificationEntry] {
         guard notificationsEnabled else {
             return []
@@ -20,7 +21,8 @@ public enum PrayerNotificationScheduleGenerator {
                 entries(
                     now: now,
                     schedule: schedule,
-                    preferencesByPrayer: preferencesByPrayer
+                    preferencesByPrayer: preferencesByPrayer,
+                    locale: locale
                 )
             }
             .sorted { $0.fireDate < $1.fireDate }
@@ -29,7 +31,8 @@ public enum PrayerNotificationScheduleGenerator {
     private static func entries(
         now: Date,
         schedule: PrayerSchedule,
-        preferencesByPrayer: [PrayerName: NotificationPreference]
+        preferencesByPrayer: [PrayerName: NotificationPreference],
+        locale: Locale
     ) -> [PrayerNotificationEntry] {
         schedule.orderedPrayers.flatMap { prayer -> [PrayerNotificationEntry] in
             guard let preference = preferencesByPrayer[prayer.name] else {
@@ -44,7 +47,8 @@ public enum PrayerNotificationScheduleGenerator {
                         prayer: prayer,
                         kind: .atTime,
                         fireDate: prayer.date,
-                        schedule: schedule
+                        schedule: schedule,
+                        locale: locale
                     )
                 )
             }
@@ -65,7 +69,8 @@ public enum PrayerNotificationScheduleGenerator {
                         prayer: prayer,
                         kind: .before(minutes: minutes),
                         fireDate: fireDate,
-                        schedule: schedule
+                        schedule: schedule,
+                        locale: locale
                     )
                 )
             }
@@ -78,10 +83,14 @@ public enum PrayerNotificationScheduleGenerator {
         prayer: PrayerTime,
         kind: PrayerNotificationKind,
         fireDate: Date,
-        schedule: PrayerSchedule
+        schedule: PrayerSchedule,
+        locale: Locale
     ) -> PrayerNotificationEntry {
-        let timeText = timeFormatter(timezoneIdentifier: schedule.location.timezoneIdentifier)
-            .string(from: prayer.date)
+        let timeText = PrayerTimeFormatter.timeText(
+            for: prayer.date,
+            timeZoneIdentifier: schedule.location.timezoneIdentifier,
+            locale: locale
+        )
 
         switch kind {
         case .atTime:
@@ -113,15 +122,6 @@ public enum PrayerNotificationScheduleGenerator {
         let dateText = identifierDateFormatter(timezoneIdentifier: schedule.location.timezoneIdentifier)
             .string(from: prayer.date)
         return "\(identifierPrefix)\(prayer.name.rawValue).\(dateText).\(kind.identifierComponent)"
-    }
-
-    private static func timeFormatter(timezoneIdentifier: String) -> DateFormatter {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: timezoneIdentifier) ?? .current
-        formatter.dateFormat = "HH:mm"
-        return formatter
     }
 
     private static func identifierDateFormatter(timezoneIdentifier: String) -> DateFormatter {

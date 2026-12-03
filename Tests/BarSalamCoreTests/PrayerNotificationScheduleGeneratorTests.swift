@@ -32,6 +32,30 @@ struct PrayerNotificationScheduleGeneratorTests {
         ])
     }
 
+    @Test("Notification body uses the schedule time zone and the locale hour cycle")
+    func notificationBodyUsesScheduleTimeZoneAndLocaleHourCycle() {
+        let preferences = [NotificationPreference(prayerName: .maghrib, notifyAtTime: true, beforeOffsetsMinutes: [])]
+
+        let twentyFourHour = PrayerNotificationScheduleGenerator.entries(
+            now: date(hour: 17, minute: 30),
+            schedules: [makeSchedule()],
+            preferences: preferences,
+            notificationsEnabled: true,
+            locale: Locale(identifier: "en_GB")
+        )
+        let twelveHour = PrayerNotificationScheduleGenerator.entries(
+            now: date(hour: 17, minute: 30),
+            schedules: [makeSchedule()],
+            preferences: preferences,
+            notificationsEnabled: true,
+            locale: Locale(identifier: "en_US")
+        )
+
+        #expect(twentyFourHour.map(\.body) == ["Maghrib is at 17:58."])
+        #expect(twelveHour.first?.body.hasPrefix("Maghrib is at 5:58") == true)
+        #expect(twelveHour.first?.body.hasSuffix("PM.") == true)
+    }
+
     @Test("Skips notification fire times that already passed")
     func skipsPastNotificationFireTimes() {
         let schedule = makeSchedule()

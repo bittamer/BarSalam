@@ -24,6 +24,7 @@
 		310000000000000000000015 /* PrayerScheduleFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 210000000000000000000015 /* PrayerScheduleFixtures.swift */; };
 		310000000000000000000016 /* PrayerTimeProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 210000000000000000000016 /* PrayerTimeProvider.swift */; };
 		310000000000000000000017 /* PrayerTimeProviderRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 210000000000000000000017 /* PrayerTimeProviderRegistry.swift */; };
+		310000000000000000000018 /* PrayerTimeFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 210000000000000000000018 /* PrayerTimeFormatter.swift */; };
 		320000000000000000000001 /* AppRuntimeEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 220000000000000000000001 /* AppRuntimeEnvironment.swift */; };
 		320000000000000000000002 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 220000000000000000000002 /* AppState.swift */; };
 		320000000000000000000003 /* BarSalamApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 220000000000000000000003 /* BarSalamApp.swift */; };
@@ -123,6 +124,7 @@
 		210000000000000000000015 /* PrayerScheduleFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerTimes/PrayerScheduleFixtures.swift; sourceTree = "<group>"; };
 		210000000000000000000016 /* PrayerTimeProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerTimes/PrayerTimeProvider.swift; sourceTree = "<group>"; };
 		210000000000000000000017 /* PrayerTimeProviderRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerTimes/PrayerTimeProviderRegistry.swift; sourceTree = "<group>"; };
+		210000000000000000000018 /* PrayerTimeFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/PrayerTimeFormatter.swift; sourceTree = "<group>"; };
 		220000000000000000000001 /* AppRuntimeEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/AppRuntimeEnvironment.swift; sourceTree = "<group>"; };
 		220000000000000000000002 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/AppState.swift; sourceTree = "<group>"; };
 		220000000000000000000003 /* BarSalamApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/BarSalamApp.swift; sourceTree = "<group>"; };
@@ -302,6 +304,7 @@
 				210000000000000000000015 /* PrayerScheduleFixtures.swift */,
 				210000000000000000000016 /* PrayerTimeProvider.swift */,
 				210000000000000000000017 /* PrayerTimeProviderRegistry.swift */,
+				210000000000000000000018 /* PrayerTimeFormatter.swift */,
 			);
 			path = BarSalamCore;
 			sourceTree = "<group>";
@@ -490,6 +493,7 @@
 				310000000000000000000015 /* PrayerScheduleFixtures.swift in Sources */,
 				310000000000000000000016 /* PrayerTimeProvider.swift in Sources */,
 				310000000000000000000017 /* PrayerTimeProviderRegistry.swift in Sources */,
+				310000000000000000000018 /* PrayerTimeFormatter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -208,11 +208,13 @@ final class AppState: ObservableObject {
         }
 
         let progress = progress
-        let formatter = Self.timeFormatter(timeZoneIdentifier: currentSchedule.location.timezoneIdentifier)
         return currentSchedule.orderedPrayers.map { prayer in
             PrayerTimeDisplay(
                 name: prayer.name.displayName,
-                time: formatter.string(from: prayer.date),
+                time: PrayerTimeFormatter.timeText(
+                    for: prayer.date,
+                    timeZoneIdentifier: currentSchedule.location.timezoneIdentifier
+                ),
                 isNext: progress.nextPrayer?.name == prayer.name && !progress.didUseTomorrowSchedule
             )
         }
@@ -719,7 +721,7 @@ final class AppState: ObservableObject {
             ?? tomorrowSchedule?.location.timezoneIdentifier
             ?? TimeZone.current.identifier
 
-        return Self.timeFormatter(timeZoneIdentifier: timeZoneIdentifier).string(from: date)
+        return PrayerTimeFormatter.timeText(for: date, timeZoneIdentifier: timeZoneIdentifier)
     }
 
     private func nextLocalDay(after date: Date, location: LocationContext) -> Date {
@@ -748,18 +750,8 @@ final class AppState: ObservableObject {
         }
     }
 
-    private static func timeFormatter(timeZoneIdentifier: String) -> DateFormatter {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: timeZoneIdentifier) ?? .current
-        formatter.dateFormat = "HH:mm"
-        return formatter
-    }
-
     private static func dateFormatter(timeZoneIdentifier: String) -> DateFormatter {
         let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
         formatter.timeZone = TimeZone(identifier: timeZoneIdentifier) ?? .current
         formatter.dateStyle = .medium
         formatter.timeStyle = .none

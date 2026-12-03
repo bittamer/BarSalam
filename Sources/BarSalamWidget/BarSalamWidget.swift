@@ -223,7 +223,7 @@ private struct PrayerRow: View {
 
             Spacer(minLength: 6)
 
-            Text(Self.timeText(for: prayer.date, timeZoneIdentifier: timeZoneIdentifier))
+            Text(PrayerTimeFormatter.timeText(for: prayer.date, timeZoneIdentifier: timeZoneIdentifier))
                 .font(.caption.monospacedDigit().weight(isNext ? .semibold : .regular))
                 .foregroundStyle(isNext ? Color.primary : Color.secondary)
                 .lineLimit(1)
@@ -236,15 +236,6 @@ private struct PrayerRow: View {
                     .fill(Color.accentColor.opacity(0.12))
             }
         }
-    }
-
-    private static func timeText(for date: Date, timeZoneIdentifier: String) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: timeZoneIdentifier) ?? .current
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: date)
     }
 }
 
@@ -329,12 +320,7 @@ struct BarSalamWidgetBundle: WidgetBundle {
 
 private extension BarSalamWidgetEntry {
     func timeText(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: timeZoneIdentifier) ?? .current
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: date)
+        PrayerTimeFormatter.timeText(for: date, timeZoneIdentifier: timeZoneIdentifier)
     }
 
     var shouldShowStateOnly: Bool {
