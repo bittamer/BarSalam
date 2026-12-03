@@ -77,20 +77,25 @@ private struct SmallPrayerWidgetView: View {
         VStack(alignment: .leading, spacing: 8) {
             WidgetHeader()
 
-            Spacer(minLength: 2)
-
             if entry.shouldShowStateOnly {
+                // The state view already says what is wrong, so the status label is left out.
                 WidgetStateView(entry: entry, compact: true)
+
+                Spacer(minLength: 0)
             } else {
+                Spacer(minLength: 2)
+
                 NextPrayerBlock(entry: entry, compact: true)
+
+                Spacer(minLength: 2)
+
+                WidgetStatusLabel(entry: entry)
             }
 
-            Spacer(minLength: 2)
-
-            WidgetStatusLabel(entry: entry)
-            WidgetMetadataLine(systemImage: "location", text: entry.locationDisplayName)
+            if let locationText = entry.locationText {
+                WidgetMetadataLine(systemImage: "location", text: locationText)
+            }
         }
-        .padding(14)
     }
 }
 
@@ -98,33 +103,65 @@ private struct MediumPrayerWidgetView: View {
     let entry: BarSalamWidgetEntry
 
     var body: some View {
+        if entry.shouldShowStateOnly {
+            stateLayout
+        } else {
+            scheduleLayout
+        }
+    }
+
+    /// One full-width column: there is no schedule to list, so the state is shown once.
+    private var stateLayout: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            WidgetHeader()
+
+            WidgetStateView(entry: entry, compact: false)
+
+            Spacer(minLength: 0)
+
+            HStack(spacing: 14) {
+                if let locationText = entry.locationText {
+                    WidgetMetadataLine(systemImage: "location", text: locationText)
+                }
+
+                if let sourceText = entry.sourceText {
+                    WidgetMetadataLine(systemImage: "checkmark.seal", text: sourceText)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var scheduleLayout: some View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 8) {
                 WidgetHeader()
 
-                if entry.shouldShowStateOnly {
-                    WidgetStateView(entry: entry, compact: false)
-                } else {
-                    NextPrayerBlock(entry: entry, compact: false)
-                }
+                NextPrayerBlock(entry: entry, compact: false)
 
                 Spacer(minLength: 0)
 
                 WidgetStatusLabel(entry: entry)
-                WidgetMetadataLine(systemImage: "location", text: entry.locationDisplayName)
-                WidgetMetadataLine(systemImage: "checkmark.seal", text: entry.sourceDisplayName)
+
+                if let locationText = entry.locationText {
+                    WidgetMetadataLine(systemImage: "location", text: locationText)
+                }
+
+                if let sourceText = entry.sourceText {
+                    WidgetMetadataLine(systemImage: "checkmark.seal", text: sourceText)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             if entry.orderedPrayers.isEmpty {
-                WidgetStateView(entry: entry, compact: false)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                // Only tomorrow's schedule is available, so there is no list for today.
+                Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity)
             } else {
                 PrayerListView(entry: entry)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(14)
     }
 }
 
@@ -278,11 +315,27 @@ private struct WidgetStateView: View {
     var compact: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 5 : 8) {
-            Image(systemName: entry.stateSystemImage)
-                .font(.system(size: compact ? 20 : 24, weight: .semibold))
-                .foregroundStyle(entry.statusTint)
+        if compact {
+            VStack(alignment: .leading, spacing: 5) {
+                icon
+                text
+            }
+        } else {
+            HStack(alignment: .top, spacing: 10) {
+                icon
+                text
+            }
+        }
+    }
 
+    private var icon: some View {
+        Image(systemName: entry.stateSystemImage)
+            .font(.system(size: compact ? 20 : 24, weight: .semibold))
+            .foregroundStyle(entry.statusTint)
+    }
+
+    private var text: some View {
+        VStack(alignment: .leading, spacing: compact ? 4 : 5) {
             Text(entry.stateTitle)
                 .font(compact ? .headline.weight(.semibold) : .title3.weight(.semibold))
                 .lineLimit(2)
@@ -291,8 +344,9 @@ private struct WidgetStateView: View {
             Text(entry.stateMessage)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .lineLimit(compact ? 2 : 3)
+                .lineLimit(3)
                 .minimumScaleFactor(0.78)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -321,6 +375,20 @@ struct BarSalamWidgetBundle: WidgetBundle {
 private extension BarSalamWidgetEntry {
     func timeText(for date: Date) -> String {
         PrayerTimeFormatter.timeText(for: date, timeZoneIdentifier: timeZoneIdentifier)
+    }
+
+    /// `nil` while the snapshot only carries the placeholder text, which is not a location.
+    var locationText: String? {
+        locationDisplayName.isEmpty || locationDisplayName == BarSalamWidgetConstants.placeholderLocation
+            ? nil
+            : locationDisplayName
+    }
+
+    /// `nil` while the snapshot only carries the placeholder text, which is not a source.
+    var sourceText: String? {
+        sourceDisplayName.isEmpty || sourceDisplayName == BarSalamWidgetConstants.placeholderSource
+            ? nil
+            : sourceDisplayName
     }
 
     var shouldShowStateOnly: Bool {
@@ -414,7 +482,7 @@ private extension BarSalamWidgetEntry {
         case .normal:
             return "Open BarSalam to refresh today's schedule."
         case .stale:
-            return "Showing old prayer times. Open BarSalam to refresh."
+            return "Saved prayer times are out of date. Open BarSalam to refresh."
         case .error:
             return "Open BarSalam to load widget data."
         }
