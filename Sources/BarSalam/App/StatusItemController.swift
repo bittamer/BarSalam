@@ -28,6 +28,7 @@ final class StatusItemController: NSObject {
 
     private func configurePopover() {
         popover.behavior = .transient
+        popover.animates = false
         popover.contentSize = NSSize(width: 360, height: 640)
         popover.contentViewController = NSHostingController(
             rootView: MenuBarPopoverView()
@@ -45,7 +46,6 @@ final class StatusItemController: NSObject {
         statusItem.isVisible = true
         self.statusItem = statusItem
         configureButton(for: statusItem)
-        updateStatusItem()
     }
 
     private func configureButton(for statusItem: NSStatusItem) {
@@ -104,12 +104,16 @@ final class StatusItemController: NSObject {
         restoreStatusItemAfterSystemWake()
     }
 
+    func refreshStatusItemPresence() {
+        guard ensureStatusItemInstalled() else {
+            return
+        }
+
+        updateStatusItem()
+    }
+
     private func updateStatusItem() {
-        guard
-            let statusItem,
-            let button = statusItem.button
-        else {
-            installStatusItem()
+        guard ensureStatusItemInstalled(), let statusItem, let button = statusItem.button else {
             return
         }
 
@@ -134,14 +138,18 @@ final class StatusItemController: NSObject {
         for delay in [500_000_000, 2_000_000_000] {
             Task { @MainActor [weak self] in
                 try? await Task.sleep(nanoseconds: UInt64(delay))
-
-                if self?.statusItem?.button == nil {
-                    self?.installStatusItem()
-                } else {
-                    self?.updateStatusItem()
-                }
+                self?.refreshStatusItemPresence()
             }
         }
+    }
+
+    private func ensureStatusItemInstalled() -> Bool {
+        if statusItem?.button != nil {
+            return true
+        }
+
+        installStatusItem()
+        return statusItem?.button != nil
     }
 
     private func restoreStatusItemAfterSystemWake() {
@@ -153,6 +161,7 @@ final class StatusItemController: NSObject {
 
             popover.performClose(nil)
             installStatusItem()
+            updateStatusItem()
 
             for delay in [1_000_000_000, 3_000_000_000] {
                 try? await Task.sleep(nanoseconds: UInt64(delay))
@@ -161,27 +170,60 @@ final class StatusItemController: NSObject {
                     return
                 }
 
-                if statusItem?.button == nil {
-                    installStatusItem()
-                } else {
-                    updateStatusItem()
-                }
+                refreshStatusItemPresence()
             }
         }
     }
 
     @objc
     private func togglePopover() {
-        guard let button = statusItem?.button else {
+        guard ensureStatusItemInstalled(), let button = statusItem?.button else {
             return
         }
 
         if popover.isShown {
             popover.performClose(nil)
         } else {
-            NSApp.activate(ignoringOtherApps: true)
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            positionPopoverWindow(near: button)
+
+            Task { @MainActor [weak self, weak button] in
+                await Task.yield()
+
+                guard let self, let button else {
+                    return
+                }
+
+                positionPopoverWindow(near: button)
+            }
         }
+    }
+
+    private func positionPopoverWindow(near button: NSStatusBarButton) {
+        guard
+            let buttonWindow = button.window,
+            let popoverWindow = popover.contentViewController?.view.window
+        else {
+            return
+        }
+
+        let buttonFrame = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+        let screen = buttonWindow.screen
+            ?? NSScreen.screens.first { $0.frame.intersects(buttonFrame) }
+            ?? NSScreen.main
+        let screenFrame = screen?.visibleFrame ?? screen?.frame ?? buttonFrame
+        let popoverFrame = popoverWindow.frame
+        let edgeInset: CGFloat = 8
+        let statusItemGap: CGFloat = 6
+
+        let minimumX = screenFrame.minX + edgeInset
+        let maximumX = screenFrame.maxX - popoverFrame.width - edgeInset
+        let proposedX = buttonFrame.midX - popoverFrame.width / 2
+        let x = min(max(proposedX, minimumX), maximumX)
+        let proposedY = buttonFrame.minY - popoverFrame.height - statusItemGap
+        let y = max(proposedY, screenFrame.minY + edgeInset)
+
+        popoverWindow.setFrameOrigin(NSPoint(x: x, y: y))
     }
 
 }

@@ -12,15 +12,11 @@ final class BarSalamAppDelegate: NSObject, NSApplicationDelegate {
         registerURLHandler()
     }
 
-    func applicationDidBecomeActive(_ notification: Notification) {
-        statusItemController?.recoverStatusItem()
-    }
-
     func applicationShouldHandleReopen(
         _ sender: NSApplication,
         hasVisibleWindows flag: Bool
     ) -> Bool {
-        statusItemController?.recoverStatusItem()
+        statusItemController?.refreshStatusItemPresence()
         return false
     }
 
@@ -53,7 +49,7 @@ final class BarSalamAppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        statusItemController?.recoverStatusItem()
+        statusItemController?.refreshStatusItemPresence()
         NSApp.activate(ignoringOtherApps: true)
 
         switch route {
