@@ -78,8 +78,9 @@ Run this checklist against a packaged build from `scripts/package_app.sh`.
 
 - [ ] Delete any existing `.build/BarSalam.app`.
 - [ ] Confirm Xcode has an Apple Development team/certificate available; app-group widgets require a signed build for real installation QA.
-- [ ] Run `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer scripts/package_app.sh`.
+- [ ] Run `DEVELOPMENT_TEAM=YOURTEAMID scripts/verify.sh -allowProvisioningUpdates` and confirm it checks the app-group and sandbox entitlements instead of reporting them as not checked.
 - [ ] Open `.build/BarSalam.app` once so macOS registers the embedded widget extension.
+- [ ] Confirm `~/Library/Group Containers/<TeamID>.com.hubbi.BarSalam/Library/Application Support/BarSalam/WidgetSnapshot.json` exists after the first refresh.
 - [ ] Open the macOS widget gallery.
 - [ ] Confirm BarSalam appears as a widget provider.
 - [ ] Confirm small and medium widget sizes are available.
@@ -103,12 +104,14 @@ Run this checklist against a packaged build from `scripts/package_app.sh`.
 
 ## Widget State Fixtures
 
-Use `scripts/seed_widget_snapshot.swift` to seed widget snapshot states without needing to force real provider failures. After seeding, remove and re-add the widget or wait for WidgetKit to request a new timeline if the visible widget does not refresh immediately.
+Use `scripts/seed_widget_snapshot.swift` to seed widget snapshot states without needing to force real provider failures. The script deletes WidgetKit's cached timelines for the BarSalam widget; after each run, remove the widget and add it again to load the seeded state. Click Refresh in BarSalam when done to restore real data.
 
 - [ ] Run `scripts/seed_widget_snapshot.swift missing`.
 - [ ] Confirm the widget renders the no-data state.
 - [ ] Run `scripts/seed_widget_snapshot.swift empty`.
 - [ ] Confirm the widget asks the user to open BarSalam.
+- [ ] Run `scripts/seed_widget_snapshot.swift cached`.
+- [ ] Confirm the widget labels the data as cached.
 - [ ] Run `scripts/seed_widget_snapshot.swift stale`.
 - [ ] Confirm the widget marks cached/stale data clearly and does not present it as fresh official data.
 - [ ] Run `scripts/seed_widget_snapshot.swift error`.
@@ -131,9 +134,17 @@ Use `scripts/seed_widget_snapshot.swift` to seed widget snapshot states without 
 - [ ] Check tinted or accented widget rendering if the current macOS appearance exposes that mode.
 - [ ] Capture screenshots for any visual regression before changing code.
 
+## Last Widget QA Run
+
+2026-12-03, macOS 27.2.1, Xcode 27.2, signed Debug build.
+
+- Checked: widget gallery entry with small and medium sizes; small and medium widgets in Notification Center in light and dark mode; all seed fixture states (`normal`, `cached`, `stale`, `error`, `empty`, `missing`, `corrupt`, `long-location`); widget refresh after automatic location (Bandung, MyQuran) and manual locations (Los Angeles with AlAdhan, Tokyo with the automatic source); widget click opening the app; `barsalam://settings` and `barsalam://refresh`; 12-hour and 24-hour system time formats.
+- Not checked: small widget on the Desktop, tinted or accented rendering, and the widget rolling over at midnight.
+
 ## Known Residual Risks
 
 - [ ] Official country-specific sources are not implemented yet.
 - [ ] Manual coordinate entry is not implemented yet.
 - [ ] Full App Store signing/notarization is not implemented yet.
-- [ ] `xcodebuild` verification requires Xcode 26.5 through `DEVELOPER_DIR` or `xcode-select`.
+- [ ] `xcodebuild` verification requires full Xcode through `DEVELOPER_DIR` or `xcode-select`.
+- [ ] Widget installation requires a signed build; unsigned builds cannot use the app-group container.

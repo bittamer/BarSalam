@@ -144,8 +144,10 @@ Use an app group container for app and widget communication.
 Recommended app group identifier:
 
 ```text
-group.com.hubbi.BarSalam
+$(TeamIdentifierPrefix)com.hubbi.BarSalam
 ```
+
+macOS only grants group containers whose identifier starts with the signing team ID, so the `group.` prefix used on iOS does not work here.
 
 Recommended snapshot path inside the shared container:
 
@@ -374,7 +376,7 @@ Scope:
 - Use the shared identifier:
 
 ```text
-group.com.hubbi.BarSalam
+$(TeamIdentifierPrefix)com.hubbi.BarSalam
 ```
 
 Acceptance criteria:
